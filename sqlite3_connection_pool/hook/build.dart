@@ -23,14 +23,16 @@ Future<void> main(List<String> args) {
 
       String assetName;
       if (isOhosBuild) {
-        if (config.targetArchitecture != Architecture.arm64) {
+        if (config.targetArchitecture == Architecture.arm64) {
+          assetName = 'libsqlite3_connection_pool.ohos_aarch64.so';
+        } else if (config.targetArchitecture == Architecture.x64) {
+          assetName = 'libsqlite3_connection_pool.ohos_x86_64.so';
+        } else {
           throw ArgumentError(
             'Unsupported OHOS target ABI: ${config.targetArchitecture}. '
-            'Only OHOS arm64 is currently precompiled.',
+            'Only OHOS arm64 and x86_64 are currently precompiled.',
           );
         }
-
-        assetName = 'libsqlite3_connection_pool.ohos_aarch64.so';
       } else if (config.targetOS == OS.iOS &&
           config.iOS.targetSdk == IOSSdk.iPhoneOS) {
         assetName = 'libsqlite3_connection_pool.ios_aarch64.dylib';
@@ -122,7 +124,8 @@ bool _isOhosBuild(HookInputUserDefines userDefines, CodeConfig config) {
   }
 
   if (config.targetOS != OS.linux ||
-      config.targetArchitecture != Architecture.arm64) {
+      (config.targetArchitecture != Architecture.arm64 &&
+          config.targetArchitecture != Architecture.x64)) {
     return false;
   }
 

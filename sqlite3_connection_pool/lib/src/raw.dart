@@ -273,23 +273,35 @@ extension type PoolConnectionRef(
 
   Pointer<Void> lookupCachedStatement(String sql) {
     final encoded = utf8.encode(sql);
-    return pkg_sqlite3_connection_pool_stmt_cache_get(
-      connection,
-      encoded.address,
-      encoded.length,
-    );
+    final buffer = malloc<Uint8>(encoded.length);
+    buffer.asTypedList(encoded.length).setAll(0, encoded);
+    try {
+      return pkg_sqlite3_connection_pool_stmt_cache_get(
+        connection,
+        buffer,
+        encoded.length,
+      );
+    } finally {
+      malloc.free(buffer);
+    }
   }
 
   bool putCachedStatement(String sql, Pointer<Void> statement) {
     final encoded = utf8.encode(sql);
-    return pkg_sqlite3_connection_pool_stmt_cache_put(
-          connection,
-          encoded.address,
-          encoded.length,
-          statement,
-          libsqlite3.addresses.sqlite3_finalize.cast(),
-        ) !=
-        0;
+    final buffer = malloc<Uint8>(encoded.length);
+    buffer.asTypedList(encoded.length).setAll(0, encoded);
+    try {
+      return pkg_sqlite3_connection_pool_stmt_cache_put(
+            connection,
+            buffer,
+            encoded.length,
+            statement,
+            libsqlite3.addresses.sqlite3_finalize.cast(),
+          ) !=
+          0;
+    } finally {
+      malloc.free(buffer);
+    }
   }
 }
 

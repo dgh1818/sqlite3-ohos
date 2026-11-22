@@ -2,7 +2,6 @@
 library;
 
 import 'dart:async';
-import 'dart:ffi';
 import 'dart:isolate';
 
 import 'package:sqlite3/sqlite3.dart';
@@ -49,7 +48,7 @@ final class SqliteConnectionPool {
       StreamController.broadcast();
   RawReceivePort? _receiveTableUpdates;
 
-  bool _isClosed = false;
+  Future<void>? _closing;
 
   SqliteConnectionPool._(this.name, this._raw) {
     _updatedTables.onListen = () {
@@ -71,18 +70,14 @@ final class SqliteConnectionPool {
   }
 
   void _checkNotClosed() {
-    if (_isClosed) {
+    if (_closing != null) {
       throw StateError('This connection pool is closed');
     }
   }
 
   void _installAbortSignal(RawPoolRequest request, Future<void>? abortSignal) {
     if (abortSignal != null) {
-      abortSignal.whenComplete(() {
-        if (!request.isCompleted) {
-          request.close();
-        }
-      });
+      abortSignal.whenComplete(request.abort);
     }
   }
 
@@ -126,22 +121,17 @@ final class SqliteConnectionPool {
   /// call [ConnectionLease.returnLease]. Explicitly returning the lease is
   /// strongly recommended though.
   ///
+  /// If the underlying [PoolConnections] have no underlying
+  /// [PoolConnections.readers], read requests may also resolve to the
+  /// [PoolConnections.writer] connection. As soon as a reader is added to the
+  /// pool (via [addReaders]), new read requests will only resolve to read
+  /// connections.
+  ///
   /// If an [abortSignal] is given and the future completes before the write
   /// connection became available, the future may complete with an
   /// [PoolAbortException] instead.
   Future<ConnectionLease> reader({Future<void>? abortSignal}) async {
-    _checkNotClosed();
-    final (request, future) = _raw.requestRead();
-    _installAbortSignal(request, abortSignal);
-
-    final connectionPointer = await future;
-    final lease = ConnectionLease._(
-      PoolConnection.unsafeFromPointer(connectionPointer.connection),
-      request,
-      false,
-    );
-    await lease._rollbackPendingTransaction();
-    return lease;
+    return _requestReaderOrWriter(false, abortSignal);
   }
 
   /// Obtains a connection suitable for writes from the connection pool.
@@ -161,15 +151,22 @@ final class SqliteConnectionPool {
   /// connection became available, the future may complete with an
   /// [PoolAbortException] instead.
   Future<ConnectionLease> writer({Future<void>? abortSignal}) async {
+    return _requestReaderOrWriter(true, abortSignal);
+  }
+
+  Future<ConnectionLease> _requestReaderOrWriter(
+    bool writer,
+    Future<void>? abortSignal,
+  ) async {
     _checkNotClosed();
-    final (request, future) = _raw.requestWrite();
+    final (request, future) = _raw.requestSingleConnection(!writer);
     _installAbortSignal(request, abortSignal);
 
     final connectionPointer = await future;
     final lease = ConnectionLease._(
       PoolConnection.unsafeFromPointer(connectionPointer.connection),
       request,
-      true,
+      writer,
     );
     await lease._rollbackPendingTransaction();
     return lease;
@@ -227,22 +224,52 @@ final class SqliteConnectionPool {
     }
   }
 
+  /// Adds additional readers into the pool.
+  ///
+  /// The additional connections will be used to serve outstanding and
+  /// subsequent calls to [reader]. These connections should all point to the
+  /// same database file already used by existing pool connections.
+  ///
+  /// New readers can be added even when an existing read, write or exclusive
+  /// lock on the pool is active. An exclusive lock started before new readers
+  /// were added will not see added connections in
+  /// [ExclusivePoolAccess.readers].
+  void addReaders(List<Database> connections) => _raw.addReaders(connections);
+
   /// Closes this connection pool.
   ///
-  /// This will prevent subsequent [reader] and [writer] requests, but existing
-  /// in-flight requests will continue be valid until they're aborted or until
-  /// [ConnectionLease.returnLease] is called.
+  /// It is not allowed to call [reader], [writer], [exclusiveAccess] or
+  /// [dispatchUpdateNotification] after calling close.
+  ///
+  /// Requests to the pool that have already been requested continue to be
+  /// valid. This method returns a future not completing before all outstanding
+  /// requests on this pool have been granted or aborted.
+  /// When the [abortOutstandingRequests] parameter is enabled, outstanding
+  /// requests are aborted if they have not already been granted.
+  ///
+  /// Even after the returned future completes, already granted [reader] and
+  /// [writer] requests continue to be valid until [ConnectionLease.returnLease]
+  /// is called.
   ///
   /// Once all pool instances (across isolates) are closed, the underlying
   /// SQLite connections will be closed as well.
-  void close() {
-    if (!_isClosed) {
+  Future<void> close({bool abortOutstandingRequests = false}) {
+    if (abortOutstandingRequests) {
+      _raw.abortAllRequests();
+    }
+
+    return _closing ??= Future.sync(() async {
+      // For backwards compatibility, avoid a microtask delay here if there are
+      // no requests to await.
+      if (_raw.hasOutstandingRequest) {
+        await _raw.waitForIdle();
+      }
+
       _raw.close();
       _receiveTableUpdates?.close();
       _receiveTableUpdates = null;
       _updatedTables.close();
-      _isClosed = true;
-    }
+    });
   }
 
   /// Opens a connection pool, initializing it with connections if this is the
@@ -354,14 +381,19 @@ final class SqliteConnectionPool {
 /// queries in short-lived background isolates.
 base class AsyncConnection {
   final PoolConnection _connection;
+  // The native request from which the database has been obtained. Closing this
+  // will return the connection to the pool.
+  final RawPoolRequest _request;
+  final bool _isWriter;
 
   // Because the database is used across multiple isolates (the current one and
   // the short-lived ones used for computations), we need to guard access to the
   // database with a mutex.
   final Mutex _mutex = Mutex();
   var _closed = false;
+  ShareableAsyncConnection? _weak;
 
-  AsyncConnection._(this._connection);
+  AsyncConnection._(this._connection, this._request, this._isWriter);
 
   /// If the connection is in a transaction, rolls that transaction back.
   ///
@@ -377,11 +409,34 @@ base class AsyncConnection {
     }
   }
 
+  void _checkNotClosed() {
+    if (_closed) {
+      throw StateError('LeasedDatabase used after callback returned');
+    }
+  }
+
   /// Gets unprotected acccess to the [Database] without a mutex.
   ///
   /// Calling this method is unsafe if another call on this [ConnectionLease] is
   /// operating concurrently.
   PoolConnection get unsafeRawConnection => _connection;
+
+  /// Obtains a weak reference to this connection from which another lease can
+  /// be constructed, even on another isolate.
+  ///
+  /// The connection returned by [ShareableAsyncConnection.obtainConnection]
+  /// may not be used at the same time as this one. Typically, it is used in
+  /// child isolates to run statements while the parent isolate waits for
+  /// results in an [unsafeAccess] block.
+  ShareableAsyncConnection get shareableConnection {
+    _checkNotClosed();
+
+    return _weak ??= ShareableAsyncConnection._(
+      WeakPoolRequest(_request),
+      _connection.unsafePointer.address,
+      _isWriter,
+    );
+  }
 
   /// Calls [computation] as a critical section with the underlying database.
   ///
@@ -394,10 +449,7 @@ base class AsyncConnection {
   Future<T> unsafeAccess<T>(
     FutureOr<T> Function(PoolConnection) computation,
   ) async {
-    if (_closed) {
-      throw StateError('LeasedDatabase used after callback returned');
-    }
-
+    _checkNotClosed();
     return _mutex.withCriticalSection(() => computation(_connection));
   }
 
@@ -410,14 +462,22 @@ base class AsyncConnection {
     FutureOr<T> Function(PoolConnection) computation,
   ) {
     return unsafeAccess((conn) {
-      final address = conn.unsafePointer.address;
-      return Isolate.run(() {
-        final conn = PoolConnection.unsafeFromPointer(
-          Pointer.fromAddress(address),
-        );
-        return computation(conn);
-      });
+      return Isolate.run(_isolateClosure(computation, shareableConnection));
     });
+  }
+
+  static FutureOr<T> Function() _isolateClosure<T>(
+    FutureOr<T> Function(PoolConnection) computation,
+    ShareableAsyncConnection shared,
+  ) {
+    return () {
+      final connection = shared.obtainConnection();
+      if (connection == null) {
+        throw StateError('Parent isolate closed first');
+      }
+
+      return computation(connection.unsafeRawConnection);
+    };
   }
 
   /// Returns the [Database.autocommit] status for the wrapped database.
@@ -474,20 +534,17 @@ base class AsyncConnection {
 /// access is closed for any reason, the lease is also automatically returned.
 
 final class ConnectionLease extends AsyncConnection {
-  // The native request from which the database has been obtained. Closing this
-  // will return the connection to the pool.
-  final RawPoolRequest _request;
-  final bool _isWriter;
-
-  ConnectionLease._(super._connection, this._request, this._isWriter)
+  ConnectionLease._(super._connection, super._request, super._isWriter)
     : super._();
 
   /// Returns this leased connection back to the pool.
   ///
   /// This connection may not be used after calling this method.
   void returnLease() {
-    _close();
-    _request.close();
+    if (!_closed) {
+      _close();
+      _request.close();
+    }
   }
 
   /// Manual signal to add tables to [SqliteConnectionPool.updatedTables].
@@ -534,11 +591,15 @@ final class ExclusivePoolAccess {
     List<PoolConnectionRef> readers,
   ) : writer = AsyncConnection._(
         PoolConnection.unsafeFromPointer(writer.connection),
+        _request,
+        true,
       ),
       readers = [
         for (final reader in readers)
           AsyncConnection._(
             PoolConnection.unsafeFromPointer(reader.connection),
+            _request,
+            false,
           ),
       ];
 
@@ -562,5 +623,46 @@ final class ExclusivePoolAccess {
     }
 
     _request.close();
+  }
+}
+
+/// An [AsyncConnection] that can be sent across isolates.
+///
+/// This is created by [AsyncConnection.shareableConnection] and forms a
+/// _weak_ reference to the underlying connection: If the associated connection
+/// lease was returned earlier, it won't be possible to obtain it again.
+///
+/// Otherwise, [ShareableAsyncConnection.obtainConnection] returns a new strong
+/// reference to the same connection. Because this can be called on independent
+/// isolates, a typical pattern is to only hand out shareable connections in an
+/// [AsyncConnection.unsafeAccess] block.
+@pragma('vm:deeply-immutable')
+final class ShareableAsyncConnection {
+  final WeakPoolRequest _weak;
+  final int _connection;
+  final bool _isWriter;
+
+  ShareableAsyncConnection._(this._weak, this._connection, this._isWriter);
+
+  /// If a strong reference to the original [AsyncConnection] exists anywhere
+  /// in the current isolate group, obtains another.
+  ///
+  /// This function is typically called in child isolates running database
+  /// statements. If the parent isolate has exited unexpectedly before this
+  /// shared connection was received, it returns null.
+  ///
+  /// The [ConnectionLease] is only returned into the pool when
+  /// [ConnectionLease.returnLease] is called for all strong references. If an
+  /// isolate exits while referencing a connection lease, it is automatically
+  /// returned.
+  ConnectionLease? obtainConnection() {
+    final request = _weak.upgrade();
+    if (request == null) return null;
+
+    return ConnectionLease._(
+      .unsafeFromPointer(.fromAddress(_connection)),
+      request,
+      _isWriter,
+    );
   }
 }

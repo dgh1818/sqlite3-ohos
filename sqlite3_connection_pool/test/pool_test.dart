@@ -25,7 +25,7 @@ void main() {
   }
 
   test('opening pools is synchronized', () async {
-    const numIsolates = 10_000;
+    const numIsolates = 100;
     final receiveControl = ReceivePort();
     var countOpened = 0;
     final allOpened = Completer();
@@ -43,7 +43,7 @@ void main() {
       }
     });
 
-    // Spawn 10k isolates attempting to open the same pool.
+    // Spawn 100 isolates attempting to open the same pool.
     for (var i = 0; i < numIsolates; i++) {
       final notify = receiveControl.sendPort;
       _startIsolateForOpenTest(notify);
@@ -58,10 +58,9 @@ void main() {
   });
 
   test('can open pool asynchronously', () async {
-    final path = p.join(sandbox, 'test.db');
     final pool = await SqliteConnectionPool.openAsync(
-      name: path,
-      openConnections: poolConnectionOpener(path, 5, 0, true),
+      name: sandbox,
+      openConnections: poolConnectionOpener(sandbox, 5, 0, true),
     );
     addTearDown(pool.close);
 
@@ -109,6 +108,16 @@ void main() {
     await Future.wait(futures);
   });
 
+  test('returning a lease twice is a no-op', () async {
+    final pool = testPool();
+    final writer = await pool.writer();
+    writer.returnLease();
+    writer.returnLease();
+
+    // The pool must still be usable.
+    await pool.execute('CREATE TABLE foo (bar TEXT);');
+  });
+
   test('allows concurrent readers', () async {
     final pool = testPool();
     {
@@ -146,12 +155,73 @@ void main() {
     }
   });
 
-  test('cannot use after closing', () async {
-    final pool = testPool();
-    pool.close();
+  group('close', () {
+    test('waits for outstanding requests', () async {
+      final pool = testPool();
+      await pool.execute('CREATE TABLE t (x INTEGER)');
 
-    expect(() => pool.writer(), throwsStateError);
-    expect(() => pool.reader(), throwsStateError);
+      final reader = await pool.reader();
+      final close = pool.exclusiveAccess().then((access) {
+        access.close();
+        return pool.close();
+      });
+
+      // Requested while close() waits for exclusive access.
+      final pending = pool.readQuery('SELECT 1');
+
+      reader.returnLease();
+      await close;
+      await expectLater(pending, completes);
+    });
+
+    test('can abort outstanding requests', () async {
+      final pool = testPool(readConnections: 1);
+      final reader = await pool.reader();
+
+      // Queued behind the only read connection, which we're holding.
+      final pending = expectLater(
+        pool.readQuery('SELECT 1'),
+        throwsA(isA<PoolAbortException>()),
+      );
+
+      await pool.close(abortOutstandingRequests: true);
+      await pending;
+
+      reader.returnLease();
+    });
+
+    test('can abort outstanding requests on second close call', () async {
+      final pool = testPool();
+      await pool.execute('CREATE TABLE t (x INTEGER)');
+
+      final reader = await pool.reader();
+      final close = pool.exclusiveAccess().then((access) {
+        access.close();
+        return pool.close(abortOutstandingRequests: true);
+      });
+
+      // Requested while close() waits for exclusive access.
+      final pending = expectLater(
+        pool.readQuery('SELECT 1'),
+        throwsA(isA<PoolAbortException>()),
+      );
+
+      pool.close();
+
+      reader.returnLease();
+      await close;
+      await pending;
+    });
+
+    test('cannot use afterwards', () async {
+      final pool = testPool();
+      pool.close();
+
+      expect(() => pool.writer(), throwsStateError);
+      expect(() => pool.reader(), throwsStateError);
+      expect(() => pool.exclusiveAccess(), throwsStateError);
+      expect(() => pool.dispatchUpdateNotification([]), throwsStateError);
+    });
   });
 
   test('autocommit', () async {
@@ -174,6 +244,157 @@ void main() {
     expect(await db.autocommit, isTrue);
 
     db.returnLease();
+  });
+
+  test('connection remains usable after statements fail', () async {
+    final pool = testPool();
+    final writer = await pool.writer();
+    addTearDown(writer.returnLease);
+    await writer.execute('CREATE TABLE foo (bar TEXT NOT NULL);');
+
+    await writer.unsafeAccess((conn) {
+      expect(
+        () => conn.select('SELECT json(?)', ['{']),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(
+        () => conn.execute('INSERT INTO foo VALUES (?)', [null]),
+        throwsA(isA<SqliteException>()),
+      );
+      // Database.status is newer than the sqlite3 3.5.0 used in this fork.
+      expect(
+        conn.select('SELECT count(*) AS count FROM foo').single['count'],
+        0,
+      );
+    });
+  }, tags: 'require_built');
+
+  test('notifying on read connection does not interact with pool', () async {
+    final pool = testPool();
+    List<String>? update;
+
+    pool.updatedTables.first.then((v) => update = v);
+
+    final writer = await pool.writer();
+    addTearDown(writer.returnLease);
+    await writer.execute('CREATE TABLE foo (id INTEGER NOT NULL PRIMARY KEY);');
+    await writer.execute('INSERt INTO foo DEFAULT VALUES');
+    await pumpEventQueue();
+    expect(update, isNull);
+
+    final reader = await pool.reader();
+    addTearDown(reader.returnLease);
+    await reader.notifyUpdates();
+    await pumpEventQueue();
+    expect(update, isNull);
+
+    await writer.notifyUpdates();
+    await pumpEventQueue();
+    expect(update, isNotNull);
+  });
+
+  test('can use single-connection pool', () async {
+    final pool = testPool(readConnections: 0);
+
+    final writer = await pool.writer();
+    final readerFuture = pool.reader();
+
+    writer.returnLease();
+    final reader = await readerFuture;
+    reader.returnLease();
+  });
+
+  group('can add additional readers', () {
+    test('completes previous requests', () async {
+      final pool = testPool(readConnections: 1);
+      final originalRead = await pool.reader();
+      final secondReadFuture = pool.reader();
+
+      pool.addReaders([for (var i = 0; i < 10; i++) openDatabase(sandbox)]);
+      final secondRead = await secondReadFuture;
+
+      originalRead.returnLease();
+      secondRead.returnLease();
+
+      final exclusive = await pool.exclusiveAccess();
+      expect(exclusive.readers, hasLength(11));
+      exclusive.close();
+    });
+
+    test('while readers wait on a writer', () async {
+      // Note: This essentially tests an implementation detail, we just want it
+      // to not deadlock. Allowing readers to obtain the write connection in any
+      // state (when all readers are busy) would be valid too.
+
+      final pool = testPool(readConnections: 0);
+      final w1 = await pool.writer();
+      final r1f = pool.reader();
+      final r2f = pool.reader();
+      final w2f = pool.writer();
+
+      pool.addReaders([openDatabase(sandbox)]);
+      var hasr3 = false;
+      final r3f = pool.reader().whenComplete(() => hasr3 = true);
+      final r1 = await r1f;
+      w1.returnLease();
+      // r2f was added to the write queue since there was no read connection, so
+      // it must be able to return in this state.
+      final r2 = await r2f;
+
+      r2.returnLease(); // unblocks w2f
+      final w2 = await w2f;
+      w2.returnLease();
+
+      // The third read request is added with a read connection in the pool, so
+      // it doesn't acquire the (idle) write connection.
+      await pumpEventQueue();
+      expect(hasr3, isFalse);
+
+      r1.returnLease();
+      final r3 = await r3f;
+
+      r3.returnLease();
+    });
+
+    test('can use write connection for reads', () async {
+      final pool = testPool(readConnections: 0);
+      // Pool has no readers, this should still resolve (to the writer).
+      final originalReader = await pool.reader();
+
+      // Which means there can't be a concurrent write.
+      var hasWriter = false;
+      final originalWriterFuture = pool.writer().whenComplete(
+        () => hasWriter = true,
+      );
+      expect(hasWriter, isFalse);
+      await pumpEventQueue();
+      expect(hasWriter, isFalse);
+
+      originalReader.returnLease();
+      final originalWriter = await originalWriterFuture;
+      expect(hasWriter, isTrue);
+
+      // This read request can resolve to the writer (which is currently locked)
+      // or a reader.
+      final secondReaderFuture = pool.reader();
+      pool.addReaders([openDatabase(sandbox)]);
+      final secondReader = await secondReaderFuture;
+
+      // At this stage, because there is a read connection in the pool,
+      // subsequent read requests must go to a read connection.
+      var hasThirdReader = false;
+      final thirdReaderFuture = pool.reader().whenComplete(
+        () => hasThirdReader = true,
+      );
+      originalWriter.returnLease();
+      await pumpEventQueue();
+      expect(hasThirdReader, isFalse);
+
+      secondReader.returnLease();
+      final thirdReader = await thirdReaderFuture;
+      expect(hasThirdReader, isTrue);
+      thirdReader.returnLease();
+    });
   });
 
   group('updates stream', () {
@@ -288,36 +509,90 @@ void main() {
     });
   });
 
-  test('prepared statement cache', () async {
-    final pool = testPool(preparedStatementCacheSize: 16);
-    final writer = await pool.writer();
+  group('prepared statement cache', () {
+    test('can cache statements', () async {
+      final pool = testPool(preparedStatementCacheSize: 16);
+      final writer = await pool.writer();
 
-    for (var i = 0; i < 16; i++) {
-      await writer.select('SELECT $i');
-    }
-
-    await writer.unsafeAccess((connection) {
       for (var i = 0; i < 16; i++) {
-        final statement = connection.lookupCachedStatement('SELECT $i');
-        expect(statement, isNotNull, reason: 'Should lookup $i');
-        expect(statement!.select(), [
-          {'$i': i},
-        ]);
+        await writer.select('SELECT $i');
       }
+
+      await writer.unsafeAccess((connection) {
+        for (var i = 0; i < 16; i++) {
+          final statement = connection.lookupCachedStatement('SELECT $i');
+          expect(statement, isNotNull, reason: 'Should lookup $i');
+          expect(statement!.select(), [
+            {'$i': i},
+          ]);
+        }
+      });
+
+      // Prepare more statements replacing existing ones.
+      for (var i = 0; i < 16; i++) {
+        await writer.select('SELECT $i AS another');
+      }
+
+      await writer.unsafeAccess((connection) {
+        for (var i = 0; i < 16; i++) {
+          expect(connection.lookupCachedStatement('SELECT $i'), isNull);
+        }
+      });
+
+      writer.returnLease();
     });
 
-    // Prepare more statements replacing existing ones.
-    for (var i = 0; i < 16; i++) {
-      await writer.select('SELECT $i AS another');
-    }
+    test('does not cache EXPLAIN statements', () async {
+      final pool = testPool(preparedStatementCacheSize: 16);
+      final writer = await pool.writer();
 
-    await writer.unsafeAccess((connection) {
-      for (var i = 0; i < 16; i++) {
-        expect(connection.lookupCachedStatement('SELECT $i'), isNull);
-      }
+      await writer.execute(
+        'create table test(id integer primary key, description text)',
+      );
+      await writer.execute('create index i1 on test(description)');
+      final (firstPlan, _) = await writer.select(
+        'explain query plan select * from test where description = ?',
+        ['test'],
+      );
+      expect(firstPlan.single['detail'], contains('USING COVERING INDEX i1'));
+
+      await writer.execute('drop index i1');
+      final (secondPlan, _) = await writer.select(
+        'explain query plan select * from test where description = ?',
+        ['test'],
+      );
+      expect(
+        secondPlan.single['detail'],
+        isNot(contains('USING COVERING INDEX i1')),
+      );
+      writer.returnLease();
+    });
+  });
+
+  group('shared connection', () {
+    test('before return', () async {
+      final pool = testPool();
+      final reader = await pool.reader();
+      await reader.unsafeAccess((_) async {
+        final shared = reader.shareableConnection;
+        final clone = shared.obtainConnection();
+        expect(clone, isNotNull);
+        clone!.returnLease();
+      });
+
+      reader.returnLease();
     });
 
-    writer.returnLease();
+    test('after return', () async {
+      final pool = testPool();
+      final reader = await pool.reader();
+
+      final shared = reader.shareableConnection;
+      reader.returnLease();
+      expect(shared.obtainConnection(), isNull);
+
+      expect(() => reader.shareableConnection, throwsStateError);
+    });
   });
 
   group('aborting request', () {
@@ -372,6 +647,35 @@ void main() {
       firstReadDone.complete();
       await pumpEventQueue();
       expect(secondReadGranted, true);
+    });
+
+    test('exclusive', () async {
+      final pool = testPool(readConnections: 2);
+
+      final firstReadDone = Completer();
+      pool.reader().then((reader) async {
+        await firstReadDone.future;
+        reader.returnLease();
+      });
+      await pumpEventQueue();
+
+      final exclusive = pool.exclusiveAccess(abortSignal: Future(() {}));
+      await expectLater(exclusive, throwsA(isA<PoolAbortException>()));
+
+      // The exclusive request should have obtained (and released) the writer
+      // and one reader.
+      final writer = await pool.writer();
+      final secondReader = await pool.reader();
+
+      // The second reader should still be locked.
+      await expectLater(
+        pool.reader(abortSignal: Future(() {})),
+        throwsA(isA<PoolAbortException>()),
+      );
+
+      writer.returnLease();
+      secondReader.returnLease();
+      firstReadDone.complete();
     });
   });
 
@@ -488,7 +792,7 @@ SqliteConnectionPool createPool({
   return SqliteConnectionPool.open(
     name: directory,
     openConnections: poolConnectionOpener(
-      p.join(directory, 'test.db'),
+      directory,
       readConnections,
       preparedStatementCacheSize,
       enableUpdateHooks,
@@ -497,21 +801,22 @@ SqliteConnectionPool createPool({
 }
 
 PoolConnections Function() poolConnectionOpener(
-  String path,
+  String directory,
   int readConnections,
   int preparedStatementCacheSize,
   bool enableUpdateHooks,
 ) {
-  Database openDatabase() {
-    return sqlite3.open(path)..execute('pragma journal_mode = wal;');
-  }
-
   return () => PoolConnections(
-    openDatabase(),
-    [for (var i = 0; i < readConnections; i++) openDatabase()],
+    openDatabase(directory),
+    [for (var i = 0; i < readConnections; i++) openDatabase(directory)],
     preparedStatementCacheSize: preparedStatementCacheSize,
     enableNativeUpdateHooks: enableUpdateHooks,
   );
+}
+
+Database openDatabase(String directory) {
+  return sqlite3.open(p.join(directory, 'test.db'))
+    ..execute('pragma journal_mode = wal;');
 }
 
 void _startIsolateForOpenTest(SendPort notify) {

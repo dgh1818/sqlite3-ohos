@@ -18,21 +18,18 @@ Future<void> main(List<String> args) {
     // all supported ABIs are copied to lib/src/precompiled. Use those if
     // available.
     final precompiled = sourceRoot.resolve('lib/src/precompiled/');
-    if (Directory.fromUri(precompiled).existsSync()) {
+    if (isOhosBuild || Directory.fromUri(precompiled).existsSync()) {
       final outputPath = input.outputDirectory.resolve(outputName);
 
       String assetName;
       if (isOhosBuild) {
-        if (config.targetArchitecture == Architecture.arm64) {
-          assetName = 'libsqlite3_connection_pool.ohos_aarch64.so';
-        } else if (config.targetArchitecture == Architecture.x64) {
-          assetName = 'libsqlite3_connection_pool.ohos_x86_64.so';
-        } else {
-          throw ArgumentError(
-            'Unsupported OHOS target ABI: ${config.targetArchitecture}. '
-            'Only OHOS arm64 and x86_64 are currently precompiled.',
-          );
-        }
+        assetName = switch (config.targetArchitecture) {
+          Architecture.arm64 => 'libsqlite3_connection_pool.ohos_aarch64.so',
+          Architecture.x64 => 'libsqlite3_connection_pool.ohos_x86_64.so',
+          _ => throw UnsupportedError(
+            'Unsupported OHOS architecture: ${config.targetArchitecture}',
+          ),
+        };
       } else if (config.targetOS == OS.iOS &&
           config.iOS.targetSdk == IOSSdk.iPhoneOS) {
         assetName = 'libsqlite3_connection_pool.ios_aarch64.dylib';
@@ -49,9 +46,9 @@ Future<void> main(List<String> args) {
         );
       }
 
-      File.fromUri(
-        precompiled.resolve(assetName),
-      ).copySync(outputPath.toFilePath());
+      final prebuilt = File.fromUri(precompiled.resolve(assetName));
+      prebuilt.copySync(outputPath.toFilePath());
+      if (isOhosBuild) output.dependencies.add(prebuilt.uri);
 
       output.assets.code.add(
         CodeAsset(
@@ -146,7 +143,7 @@ bool _isOhosToolchain(Uri tool) {
       path.contains('/ohos/');
 }
 
-const _prebuiltAssets = {
+final _prebuiltAssets = {
   (OS.windows, Architecture.x64): 'win_x64',
   (OS.windows, Architecture.arm64): 'win_aarch64',
 

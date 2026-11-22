@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
@@ -19,10 +20,25 @@ final _requestFinalizer = NativeFinalizer(
   addresses.pkg_sqlite3_connection_pool_request_close.cast(),
 );
 
+final class _OutstandingRequest {
+  final int tag;
+  final Completer<_PoolLease> completer = Completer();
+  RawPoolRequest? request;
+
+  _OutstandingRequest(this.tag);
+
+  RawPoolRequest associateWithRequest(
+    RawSqliteConnectionPool pool,
+    Pointer<PoolRequest> request,
+  ) {
+    return this.request = RawPoolRequest._(tag, pool, request);
+  }
+}
+
 @internal
 final class RawSqliteConnectionPool implements Finalizable {
   var _requestCounter = 0;
-  final Map<int, Completer<_PoolLease>> _outstandingRequests = {};
+  final Map<int, _OutstandingRequest> _outstandingRequests = {};
 
   final Pointer<ConnectionPool> _pool;
   final RawReceivePort _receivePort = RawReceivePort();
@@ -36,8 +52,8 @@ final class RawSqliteConnectionPool implements Finalizable {
     _receivePort.handler = (List<Object?> message) {
       final tag = message[0] as int;
       final isExclusive = message[1] as bool;
-      final completer = _outstandingRequests.remove(tag);
-      if (completer == null) {
+      final outstanding = _outstandingRequests.remove(tag);
+      if (outstanding == null) {
         return;
       }
 
@@ -51,8 +67,29 @@ final class RawSqliteConnectionPool implements Finalizable {
         parsed = _SingleConnectionLease(PoolConnectionRef(poolConnection));
       }
 
-      completer.complete(parsed);
+      outstanding.completer.complete(parsed);
     };
+  }
+
+  bool get hasOutstandingRequest => _outstandingRequests.isNotEmpty;
+
+  Future<void> waitForIdle() async {
+    while (true) {
+      final entry = _outstandingRequests.values.firstOrNull;
+      if (entry == null) return;
+
+      try {
+        await entry.completer.future;
+      } on Object {
+        // Ignore, request might have been cancelled.
+      }
+    }
+  }
+
+  void abortAllRequests() {
+    for (final outstanding in [..._outstandingRequests.values]) {
+      outstanding.request?.abort();
+    }
   }
 
   void sendCustomUpdateNotification(List<String> updatedTables) {
@@ -71,48 +108,61 @@ final class RawSqliteConnectionPool implements Finalizable {
     });
   }
 
-  (int, Completer<_PoolLease>) _createRequest() {
+  void addReaders(List<Database> connections) {
+    using((alloc) {
+      final readConnectionPointers = alloc<Pointer<Void>>(connections.length);
+
+      for (final (i, reader) in connections.indexed) {
+        (readConnectionPointers + i).value = reader.leak().cast();
+      }
+
+      pkg_sqlite3_connection_pool_add_readers(
+        _pool,
+        connections.length,
+        readConnectionPointers,
+      );
+    });
+  }
+
+  _OutstandingRequest _createRequest() {
     final id = _requestCounter++;
-    return (id, _outstandingRequests[id] = Completer());
+    return _outstandingRequests[id] = _OutstandingRequest(id);
   }
 
-  (RawPoolRequest, Future<PoolConnectionRef>) requestRead() {
-    final (tag, completer) = _createRequest();
-    final request = RawPoolRequest._(
-      tag,
+  (RawPoolRequest, Future<PoolConnectionRef>) requestSingleConnection(
+    bool read,
+  ) {
+    final pending = _createRequest();
+    final request = pending.associateWithRequest(
       this,
-      pkg_sqlite3_connection_pool_obtain_read(_pool, tag, _nativePort),
+      pkg_sqlite3_connection_pool_obtain_single(
+        _pool,
+        pending.tag,
+        _nativePort,
+        read ? 1 : 0,
+      ),
     );
 
     return (
       request,
-      completer.future.then((f) => (f as _SingleConnectionLease)._connection),
-    );
-  }
-
-  (RawPoolRequest, Future<PoolConnectionRef>) requestWrite() {
-    final (tag, completer) = _createRequest();
-    final request = RawPoolRequest._(
-      tag,
-      this,
-      pkg_sqlite3_connection_pool_obtain_write(_pool, tag, _nativePort),
-    );
-
-    return (
-      request,
-      completer.future.then((f) => (f as _SingleConnectionLease)._connection),
+      pending.completer.future.then(
+        (f) => (f as _SingleConnectionLease)._connection,
+      ),
     );
   }
 
   (RawPoolRequest, Future<void>) requestExclusive() {
-    final (tag, completer) = _createRequest();
-    final request = RawPoolRequest._(
-      tag,
+    final pending = _createRequest();
+    final request = pending.associateWithRequest(
       this,
-      pkg_sqlite3_connection_pool_obtain_exclusive(_pool, tag, _nativePort),
+      pkg_sqlite3_connection_pool_obtain_exclusive(
+        _pool,
+        pending.tag,
+        _nativePort,
+      ),
     );
 
-    return (request, completer.future);
+    return (request, pending.completer.future);
   }
 
   /// May only be called if the caller has an active exclusive request on this
@@ -155,6 +205,8 @@ final class RawSqliteConnectionPool implements Finalizable {
   }
 
   void close() {
+    assert(_outstandingRequests.isEmpty);
+
     _poolFinalizer.detach(_detachToken);
     pkg_sqlite3_connection_pool_close(_pool);
     _receivePort.close();
@@ -164,86 +216,105 @@ final class RawSqliteConnectionPool implements Finalizable {
     String name,
     PoolConnections Function() open,
   ) {
-    (Object, StackTrace)? openException;
-
-    final pool = using((alloc) {
+    return using((alloc) {
       final encoded = utf8.encode(name);
       final namePtr = alloc<Uint8>(encoded.length);
+      final initializerAndPool = alloc<Pointer<Void>>(2);
+      final initializerOut = initializerAndPool
+          .cast<Pointer<UninitializedPool>>();
+      final poolClientOut = (initializerAndPool + 1)
+          .cast<Pointer<ConnectionPool>>();
+
       namePtr.asTypedList(encoded.length).setAll(0, encoded);
 
-      final initializeCallable =
-          NativeCallable<Pointer<InitializedPool> Function()>.isolateLocal(() {
-            final initOptionsPtr = alloc<InitializedPool>();
-            final initOptions = initOptionsPtr.ref;
-            initOptions.functions
-              ..sqlite3_update_hook = libsqlite3.addresses.sqlite3_update_hook
-                  .cast()
-              ..sqlite3_rollback_hook = libsqlite3
-                  .addresses
-                  .sqlite3_rollback_hook
-                  .cast()
-              ..sqlite3_commit_hook = libsqlite3.addresses.sqlite3_commit_hook
-                  .cast()
-              ..sqlite3_get_autocommit = libsqlite3
-                  .addresses
-                  .sqlite3_get_autocommit
-                  .cast()
-              ..sqlite3_finalize = libsqlite3.addresses.sqlite3_finalize.cast()
-              ..sqlite3_close_v2 = libsqlite3.addresses.sqlite3_close_v2.cast()
-              ..dart_post_c_object = NativeApi.postCObject.cast();
-
-            try {
-              final PoolConnections(
-                :readers,
-                :writer,
-                :preparedStatementCacheSize,
-                :enableNativeUpdateHooks,
-              ) = open();
-
-              initOptions.write = writer.leak().cast();
-              initOptions.read_count = readers.length;
-              initOptions.reads = alloc(readers.length);
-              initOptions.prepared_statement_cache_size =
-                  preparedStatementCacheSize;
-              initOptions.enable_update_hooks = enableNativeUpdateHooks ? 1 : 0;
-
-              for (final (i, reader) in readers.indexed) {
-                (initOptions.reads + i).value = reader.leak().cast();
-              }
-            } catch (e, s) {
-              openException = (e, s);
-              return nullptr;
-            }
-
-            return initOptionsPtr;
-          });
-
-      final connection = pkg_sqlite3_connection_pool_open(
+      pkg_sqlite3_connection_pool_open(
         namePtr,
         encoded.length,
-        initializeCallable.nativeFunction,
+        initializerOut,
+        poolClientOut,
       );
-      initializeCallable.close();
-      return connection;
-    });
 
-    if (pool.address == 0) {
-      if (openException case final exception?) {
-        // Couldn't open because the callback threw an exception, rethrow that.
-        Error.throwWithStackTrace(exception.$1, exception.$2);
+      final initializer = initializerOut.value;
+      final poolClient = poolClientOut.value;
+
+      // If a pool with this name already exists, it is written to poolClient.
+      if (poolClient.address != 0) {
+        return RawSqliteConnectionPool._(poolClient);
       }
 
-      // Unreachable, opening a pool can only fail due to the callback throwing.
-      throw AssertionError();
-    }
+      // Otherwise, we're given an initializer and it's our responsibility to
+      // open the pool now.
+      assert(initializer.address != 0);
 
-    return RawSqliteConnectionPool._(pool);
+      final initOptionsPtr = alloc<InitializedPool>();
+      final initOptions = initOptionsPtr.ref;
+      initOptions.functions.sqlite
+        ..sqlite3_update_hook = libsqlite3.addresses.sqlite3_update_hook.cast()
+        ..sqlite3_rollback_hook = libsqlite3.addresses.sqlite3_rollback_hook
+            .cast()
+        ..sqlite3_commit_hook = libsqlite3.addresses.sqlite3_commit_hook.cast()
+        ..sqlite3_get_autocommit = libsqlite3.addresses.sqlite3_get_autocommit
+            .cast()
+        ..sqlite3_finalize = libsqlite3.addresses.sqlite3_finalize.cast()
+        ..sqlite3_close_v2 = libsqlite3.addresses.sqlite3_close_v2.cast();
+      initOptions.functions.dart_api_data = NativeApi.initializeApiDLData;
+
+      try {
+        final PoolConnections(
+          :readers,
+          :writer,
+          :preparedStatementCacheSize,
+          :enableNativeUpdateHooks,
+        ) = open();
+
+        initOptions.read_count = readers.length;
+        initOptions.reads = alloc(readers.length);
+        initOptions.write = writer.leak().cast();
+        initOptions.prepared_statement_cache_size = preparedStatementCacheSize;
+        initOptions.enable_update_hooks = enableNativeUpdateHooks ? 1 : 0;
+
+        for (final (i, reader) in readers.indexed) {
+          (initOptions.reads + i).value = reader.leak().cast();
+        }
+      } on Object {
+        pkg_sqlite3_connection_pool_close_uninitialized(initializer);
+        rethrow;
+      }
+
+      final initialized = pkg_sqlite3_connection_pool_initialize(
+        initializer,
+        initOptionsPtr,
+      );
+      if (initialized.address == 0) {
+        throw StateError(
+          'Could not initialize pool, likely due to a DartDL change.',
+        );
+      }
+
+      return RawSqliteConnectionPool._(initialized);
+    });
   }
 }
 
 /// A write and a collection of read connections to put into a connection pool.
+///
+/// All connections ([readers] and [writer]) should point to the same database
+/// file to form a valid pool. Additionally, connections should use the
+/// [WAL](https://sqlite.org/wal.html) journal mode to support parallel reads
+/// and writes.
+///
+/// Note that no callbacks (user-defined functions, update hooks, ...) may be
+/// installed on any database connection that is part of the pool. Dart
+/// callbacks can only be invoked on the isolate that created them, which does
+/// not work for this package where connections are used on different isolates.
 final class PoolConnections {
+  /// The connection used for writes to the database.
   final Database writer;
+
+  /// Connections used to serve database reads.
+  ///
+  /// This can be empty, in which case reads on the pool can also use the
+  /// [writer] connection as a fallback.
   final List<Database> readers;
 
   /// If set to a positive value, creates a cache of prepared statements for
@@ -266,49 +337,72 @@ final class PoolConnections {
 
 extension type PoolConnectionRef(
   /// The pool connection, used to manage cached prepared statements.
-  Pointer<PoolConnection> connection
+  Pointer<PoolConnection>
+  connection
 ) {
   /// The `sqlite3*` connection pointer.
   Pointer<Void> get rawDatabase => connection.ref.raw;
 
-  Pointer<Void> lookupCachedStatement(String sql) {
-    final encoded = utf8.encode(sql);
-    final buffer = malloc<Uint8>(encoded.length);
-    buffer.asTypedList(encoded.length).setAll(0, encoded);
-    try {
+  Pointer<Void> lookupCachedStatement(Uint8List sql) {
+    if (!useOhosPoolLoader) {
       return pkg_sqlite3_connection_pool_stmt_cache_get(
         connection,
-        buffer,
-        encoded.length,
+        sql.address,
+        sql.length,
       );
-    } finally {
-      malloc.free(buffer);
     }
+
+    return using((alloc) {
+      final nativeSql = alloc<Uint8>(sql.length);
+      nativeSql.asTypedList(sql.length).setAll(0, sql);
+      return ohosStmtCacheGet(connection, nativeSql, sql.length);
+    });
   }
 
-  bool putCachedStatement(String sql, Pointer<Void> statement) {
-    final encoded = utf8.encode(sql);
-    final buffer = malloc<Uint8>(encoded.length);
-    buffer.asTypedList(encoded.length).setAll(0, encoded);
-    try {
+  bool putCachedStatement(Uint8List sql, Pointer<Void> statement) {
+    if (!useOhosPoolLoader) {
       return pkg_sqlite3_connection_pool_stmt_cache_put(
             connection,
-            buffer,
-            encoded.length,
+            sql.address,
+            sql.length,
             statement,
             libsqlite3.addresses.sqlite3_finalize.cast(),
           ) !=
           0;
-    } finally {
-      malloc.free(buffer);
     }
+
+    return using((alloc) {
+      final nativeSql = alloc<Uint8>(sql.length);
+      nativeSql.asTypedList(sql.length).setAll(0, sql);
+      return ohosStmtCachePut(
+            connection,
+            nativeSql,
+            sql.length,
+            statement,
+            libsqlite3.addresses.sqlite3_finalize.cast(),
+          ) !=
+          0;
+    });
   }
 }
 
+/// An `Arc<PoolRequestHandle>`.
+///
+/// Closing this aborts a request and releases acquired connections back into
+/// the pool.
+///
+/// These objects can't be sent across isolates, and always have a
+/// [NativeFinalizer] attached on them. This means that if an isolate owning a
+/// handle exits for whatever reason, the finalizer runs immediately and
+/// connections are released.
+///
+/// On the other hand, [WeakPoolRequest]s are owned by an isolate group. They
+/// don't have a [NativeFinalizer] attached on them, we attach a finalizer to
+/// the object in Rust.
 @internal
 final class RawPoolRequest implements Finalizable {
   final int _dartTag;
-  final RawSqliteConnectionPool _pool;
+  final RawSqliteConnectionPool? _pool;
 
   final Pointer<PoolRequest> _handle;
   final Object _detachToken = Object();
@@ -317,19 +411,59 @@ final class RawPoolRequest implements Finalizable {
     _requestFinalizer.attach(this, _handle.cast(), detach: _detachToken);
   }
 
-  bool get isCompleted => !_pool._outstandingRequests.containsKey(_dartTag);
+  bool get isCompleted =>
+      _pool == null || !_pool._outstandingRequests.containsKey(_dartTag);
 
   void close() {
     _requestFinalizer.detach(_detachToken);
     pkg_sqlite3_connection_pool_request_close(_handle);
 
-    _pool._outstandingRequests
+    _pool?._outstandingRequests
         .remove(_dartTag)
-        ?.completeError(PoolAbortException());
+        ?.completer
+        .completeError(PoolAbortException());
+  }
+
+  void abort() {
+    if (!isCompleted) {
+      close();
+    }
   }
 
   void notifyUpdates() {
     pkg_sqlite3_connection_pool_notify_updates(_handle);
+  }
+}
+
+/// A weak reference to a [RawPoolRequest].
+///
+/// These objects have a finalizer on them that is shared by the entire isolate
+/// group. That finalizer is configured in Rust sources.
+@pragma('vm:deeply-immutable')
+final class WeakPoolRequest {
+  // This pattern was inspired from https://github.com/dart-lang/native/pull/1060
+  final Pointer<PoolRequest> _weakHandle;
+
+  WeakPoolRequest._(this._weakHandle);
+
+  factory WeakPoolRequest(RawPoolRequest request) {
+    final tmp = WeakPoolRequest._(request._handle);
+    if (pkg_sqlite3_connection_pool_request_create_weak(tmp, request._handle) ==
+        0) {
+      throw StateError('Could not create weak handle');
+    }
+
+    return tmp;
+  }
+
+  RawPoolRequest? upgrade() {
+    if (pkg_sqlite3_connection_pool_request_try_upgrade(this, _weakHandle) ==
+        1) {
+      // Incremented strong count, let RawPoolRequest take ownership of that.
+      return RawPoolRequest._(-1, null, _weakHandle);
+    }
+
+    return null;
   }
 }
 

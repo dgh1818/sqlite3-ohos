@@ -1,3 +1,52 @@
+## 0.2.17
+
+- Add `ShareableAsyncConnection` to safely share pool leases across isolates.
+
+## 0.2.16
+
+- Fix dangling references to existing pool connections when pool grows.
+- Fix deadlock when a read is requested on a pool without any read connections.
+
+## 0.2.15
+
+- Fix pool corruption when an exclusive lease holding some read connections is aborted.
+
+## 0.2.14
+
+- Fix a double-free when `returnLease()` is called twice.
+
+## 0.2.13
+
+- Reset and cache (or close) prepared statements that fail while running in
+  `PoolConnection.select` and `PoolConnection.execute` instead of leaking them.
+
+## 0.2.12
+
+- Make `SqliteConnectionPool.close()` return a future completing once outstanding
+  requests were resolved.
+
+## 0.2.11
+
+- Support `code_assets` versions 2.x.
+
+## 0.2.10
+
+- Fix race condition when `ConnectionLease.notifyUpdates` is called on a
+  read-only connection.
+
+## 0.2.9
+
+- Avoid `NativeCallable` to support platforms like GrapheneOS where `mprotect` is forbidden.
+
+## 0.2.8
+
+- Add `SqliteConnectionPool.addReaders` to add new read connections to a connection pool.
+- Support single-connection pools without dedicated readers.
+
+## 0.2.7
+
+- Avoid caching `EXPLAIN` statements.
+
 ## 0.2.6
 
 - Allow disabling builtin update hooks.

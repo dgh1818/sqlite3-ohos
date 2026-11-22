@@ -1,16 +1,20 @@
 use crate::connection::{Connection, PreparedStatement, StatementCache};
-use crate::dart::{DartPort, RawDartCObject, RawDartCObjectArray, RawDartCObjectValue};
+use crate::dart::{self, DartPort, RawDartCObject, RawDartCObjectArray, RawDartCObjectValue};
 use crate::update_hook::CollectedTableUpdates;
 use std::cell::UnsafeCell;
 use std::collections::VecDeque;
 use std::ffi::{c_char, c_int, c_void};
 use std::marker::PhantomData;
+use std::pin::Pin;
 use std::ptr::NonNull;
 use std::sync::{Arc, Mutex};
 
-/// A connection pool can be locked, in which case some Dart actor has exclusive access to all
-/// connections. When a new pool is initialized, it is also in this state.
-pub type ConnectionPool = Arc<Mutex<PoolState>>;
+pub type ConnectionPool = Arc<PoolAndFunctions>;
+
+pub struct PoolAndFunctions {
+    pub state: Mutex<PoolState>,
+    pub dart: dart::Functions,
+}
 
 pub struct PoolState {
     reads: ReadState,
@@ -28,6 +32,7 @@ pub struct PoolState {
     /// concurrently).
     table_updates: Option<UnsafeCell<CollectedTableUpdates>>,
     pub update_listeners: Vec<DartPort>,
+    cache_size: usize,
 }
 
 #[repr(C)]
@@ -35,11 +40,55 @@ pub struct PoolConnection {
     /// The raw `sqlite3*` connection pointer.
     pub raw: Connection,
     /// If statement caches are enabled, an LRU cache storing prepared statements by their SQL text.
-    pub cached_statements: Option<StatementCache>,
+    ///
+    /// Safety: The (Dart) context holding the lease on this connection is assumed to have a mutable
+    /// reference to the cache. We can't safely give Dart a `&mut Self` because the connection is
+    /// still reachable through the shared pool state.
+    pub cached_statements: Option<UnsafeCell<StatementCache>>,
+}
+
+impl PoolConnection {
+    /// Looks up a cached prepared statement for `sql`, if the cache is enabled and holds one.
+    ///
+    /// ## Safety
+    ///
+    /// The caller must hold the lease on this connection, and must not call this or
+    /// [Self::store_cached_statement] concurrently.
+    pub unsafe fn lookup_cached_statement(&self, sql: &str) -> Option<NonNull<c_void>> {
+        let cache = self.cached_statements.as_ref()?;
+        // Safety: Guaranteed by the caller.
+        let cache = unsafe { &mut *cache.get() };
+
+        cache.lookup(sql)
+    }
+
+    /// Stores `stmt` in the statement cache, reporting whether it was inserted.
+    ///
+    /// ## Safety
+    ///
+    /// Same as [Self::lookup_cached_statement].
+    pub unsafe fn store_cached_statement(
+        &self,
+        sql: String,
+        stmt: PreparedStatement,
+        finalize: extern "C" fn(PreparedStatement) -> c_int,
+    ) -> bool {
+        let Some(cache) = self.cached_statements.as_ref() else {
+            return false;
+        };
+        // Safety: Guaranteed by the caller.
+        let cache = unsafe { &mut *cache.get() };
+
+        cache.put(sql, stmt, finalize);
+        true
+    }
 }
 
 struct ReadState {
-    connections: Vec<PoolConnection>,
+    /// The read connections of this pool.
+    ///
+    /// Boxed because they are shared with Dart by address.
+    connections: Vec<Pin<Box<PoolConnection>>>,
     idle_connections: VecDeque<usize>,
     waiters: LinkedList<Self>,
 }
@@ -96,6 +145,11 @@ enum Waiter {
 #[derive(Default)]
 struct ReadPoolRequest {
     assigned_connection: Option<usize>,
+    /// Whether the write connection was assigned to this read request.
+    ///
+    /// We allow this for read requests created when the pool only consists of a single write
+    /// connection.
+    has_writer: bool,
 }
 
 #[derive(Default)]
@@ -103,10 +157,9 @@ struct WritePoolRequest {
     has_writer: bool,
 }
 
-#[derive(Default)]
 struct ExclusivePoolRequest {
     has_writer: bool,
-    obtained_read_connections: usize,
+    obtained_read_connections: Vec<usize>,
 }
 
 impl PoolState {
@@ -120,14 +173,18 @@ impl PoolState {
         let wrap_connection = |conn: Connection| -> PoolConnection {
             PoolConnection {
                 raw: conn,
-                cached_statements: StatementCache::new(cache_size),
+                cached_statements: StatementCache::new(cache_size).map(UnsafeCell::new),
             }
         };
 
         Self {
             reads: ReadState {
                 idle_connections: (0usize..reads.len()).collect(),
-                connections: reads.iter().copied().map(wrap_connection).collect(),
+                connections: reads
+                    .iter()
+                    .copied()
+                    .map(|c| Box::pin(wrap_connection(c)))
+                    .collect(),
                 waiters: Default::default(),
             },
             writes: WriteState {
@@ -142,6 +199,16 @@ impl PoolState {
                 None
             },
             update_listeners: Default::default(),
+            cache_size,
+        }
+    }
+
+    fn unlink(&mut self, waiter: &mut WaitNode) {
+        if waiter.read_entry.is_some() {
+            self.reads.waiters.unlink(waiter);
+        }
+        if waiter.write_entry.is_some() {
+            self.writes.waiters.unlink(waiter);
         }
     }
 
@@ -150,12 +217,7 @@ impl PoolState {
         let as_mut = waiter.as_mut();
 
         // Remove waiter from queue
-        if as_mut.read_entry.is_some() {
-            self.reads.waiters.unlink(as_mut);
-        }
-        if as_mut.write_entry.is_some() {
-            self.writes.waiters.unlink(as_mut);
-        }
+        self.unlink(as_mut);
 
         // Return resources owned by waiter
         match waiter.waiter {
@@ -163,18 +225,22 @@ impl PoolState {
                 if let Some(ref connection) = reader.assigned_connection {
                     self.return_read_connection(*connection);
                 }
+
+                if reader.has_writer {
+                    self.return_write_connection();
+                }
             }
             Waiter::Writer(ref writer) => {
                 if writer.has_writer {
                     self.return_write_connection();
                 }
             }
-            Waiter::Exclusive(ref exclusive) => {
+            Waiter::Exclusive(exclusive) => {
                 if exclusive.has_writer {
                     self.return_write_connection()
                 }
-                for i in 0..self.reads.connections.len() {
-                    self.return_read_connection(i)
+                for conn in exclusive.obtained_read_connections {
+                    self.return_read_connection(conn)
                 }
             }
         }
@@ -185,9 +251,9 @@ impl PoolState {
 
         if let Some(mut waiting) = self.reads.waiters.first {
             let waiter = unsafe { waiting.as_mut() };
-            let did_complete = self.try_complete(waiter);
+            let did_complete = self.try_complete(waiter, &mut false, &mut false);
             if did_complete {
-                self.reads.waiters.unlink(waiter);
+                self.unlink(waiter);
             }
         }
     }
@@ -196,7 +262,7 @@ impl PoolState {
     ///
     /// The caller must currently own a lease to the write connection of the pool.
     pub unsafe fn send_update_notifications(&self) {
-        if (self.functions.sqlite3_get_autocommit)(self.writes.connection.raw) != 0 {
+        if (self.functions.sqlite.sqlite3_get_autocommit)(self.writes.connection.raw) != 0 {
             // No longer in a transaction, notify clients for completed writes.
             let Some(updates) = self.table_updates.as_ref() else {
                 return;
@@ -222,23 +288,28 @@ impl PoolState {
         // See if we can complete the next writer.
         if let Some(mut waiting) = self.writes.waiters.first {
             let waiter = unsafe { waiting.as_mut() };
-            let did_complete = self.try_complete(waiter);
+            let did_complete = self.try_complete(waiter, &mut false, &mut false);
             if did_complete {
-                self.writes.waiters.unlink(waiter);
+                self.unlink(waiter);
             }
         }
     }
 
-    pub fn request_read(&mut self, pool: ConnectionPool, msg: PendingMessage) -> PoolRequestHandle {
-        self.register_waiter(pool, msg, Waiter::Reader(Default::default()), true, false)
-    }
-
-    pub fn request_write(
+    pub fn request_single(
         &mut self,
         pool: ConnectionPool,
         msg: PendingMessage,
+        read: bool,
     ) -> PoolRequestHandle {
-        self.register_waiter(pool, msg, Waiter::Writer(Default::default()), false, true)
+        self.register_waiter(
+            pool,
+            msg,
+            if read {
+                Waiter::Reader(Default::default())
+            } else {
+                Waiter::Writer(Default::default())
+            },
+        )
     }
 
     pub fn request_exclusive(
@@ -246,11 +317,36 @@ impl PoolState {
         pool: ConnectionPool,
         msg: PendingMessage,
     ) -> PoolRequestHandle {
-        self.register_waiter(pool, msg, Waiter::Exclusive(Default::default()), true, true)
+        self.register_waiter(
+            pool,
+            msg,
+            Waiter::Exclusive(ExclusivePoolRequest {
+                has_writer: false,
+                obtained_read_connections: Vec::with_capacity(self.reads.connections.len()),
+            }),
+        )
+    }
+
+    pub fn add_readers(&mut self, connections: &[Connection]) {
+        self.reads.connections.reserve(connections.len());
+        self.reads.idle_connections.reserve(connections.len());
+
+        let start_index = self.reads.connections.len();
+        for connection in connections {
+            self.reads.connections.push(Box::pin(PoolConnection {
+                raw: *connection,
+                cached_statements: StatementCache::new(self.cache_size).map(UnsafeCell::new),
+            }));
+        }
+
+        let end_index = start_index + connections.len();
+        for i in start_index..end_index {
+            self.return_read_connection(i);
+        }
     }
 
     /// Returns the write and all read connections of this pool.
-    pub fn view_connections(&self) -> (&PoolConnection, &[PoolConnection]) {
+    pub fn view_connections(&self) -> (&PoolConnection, &[Pin<Box<PoolConnection>>]) {
         let writer = &self.writes.connection;
         let readers = self.reads.connections.as_slice();
 
@@ -262,8 +358,6 @@ impl PoolState {
         pool: ConnectionPool,
         msg: PendingMessage,
         waiter: Waiter,
-        reads: bool,
-        writes: bool,
     ) -> PoolRequestHandle {
         let request = Box::new(WaitNode {
             read_entry: None,
@@ -272,7 +366,9 @@ impl PoolState {
             waiter,
         });
         let request = Box::leak(request);
-        let request_completed = self.try_complete(request);
+        let mut reads = false;
+        let mut writes = false;
+        let request_completed = self.try_complete(request, &mut reads, &mut writes);
         let request = NonNull::from(request);
 
         if !request_completed {
@@ -296,23 +392,44 @@ impl PoolState {
     ///
     /// Returns whether the node is completed and no longer waiting (in which case this function
     /// would have notified the Dart port). The node can be removed from its queues in that case.
-    fn try_complete(&mut self, waiter: &mut WaitNode) -> bool {
+    fn try_complete(
+        &mut self,
+        waiter: &mut WaitNode,
+        waiting_for_reads: &mut bool,
+        waiting_for_writes: &mut bool,
+    ) -> bool {
         match &mut waiter.waiter {
             Waiter::Reader(reads) => {
-                assert!(reads.assigned_connection.is_none());
+                *waiting_for_reads = true;
+                assert!(reads.assigned_connection.is_none() && !reads.has_writer);
 
-                if let Some(conn_idx) = self.reads.idle_connections.pop_front() {
+                let connection = if let Some(conn_idx) = self.reads.idle_connections.pop_front() {
                     reads.assigned_connection = Some(conn_idx);
-                    waiter.port.send_did_obtain_connection(
-                        &self.reads.connections[conn_idx],
-                        &self.functions,
-                    );
-                    return true;
-                }
+                    Some(&*self.reads.connections[conn_idx])
+                } else if self.reads.connections.is_empty() || waiter.write_entry.is_some() {
+                    // Special case: When the pool has no read connections (i.e., consists of a
+                    // single write connection), also allow reads to use that connection.
+                    if self.try_assign_write(&mut reads.has_writer) {
+                        Some(&self.writes.connection)
+                    } else {
+                        *waiting_for_writes = true;
+                        None
+                    }
+                } else {
+                    None
+                };
 
-                false
+                if let Some(connection) = connection {
+                    waiter
+                        .port
+                        .send_did_obtain_connection(connection, &self.functions);
+                    true
+                } else {
+                    false
+                }
             }
             Waiter::Writer(writes) => {
+                *waiting_for_writes = true;
                 assert!(!writes.has_writer);
 
                 if self.try_assign_write(&mut writes.has_writer) {
@@ -325,15 +442,18 @@ impl PoolState {
                 false
             }
             Waiter::Exclusive(exclusive) => {
+                *waiting_for_reads = true;
+                *waiting_for_writes = true;
+
                 if !self.try_assign_write(&mut exclusive.has_writer) {
                     return false;
                 }
 
-                while exclusive.obtained_read_connections < self.reads.connections.len() {
-                    let Some(_) = self.reads.idle_connections.pop_front() else {
+                while exclusive.obtained_read_connections.len() < self.reads.connections.len() {
+                    let Some(idx) = self.reads.idle_connections.pop_front() else {
                         return false;
                     };
-                    exclusive.obtained_read_connections += 1;
+                    exclusive.obtained_read_connections.push(idx);
                 }
 
                 waiter.port.send_did_obtain_exclusive(&self.functions);
@@ -356,10 +476,10 @@ impl PoolState {
 
     fn drop_connection(conn: &mut PoolConnection, functions: &ExternalFunctions) {
         if let Some(cache) = &mut conn.cached_statements {
-            cache.close_statements(&functions);
+            cache.get_mut().close_statements(&functions);
         }
 
-        (functions.sqlite3_close_v2)(conn.raw);
+        (functions.sqlite.sqlite3_close_v2)(conn.raw);
     }
 
     pub fn register_update_listener(&mut self, update_listener: DartPort) {
@@ -372,7 +492,7 @@ impl PoolState {
     }
 
     pub fn register_hooks_on_writer(arc: &ConnectionPool) {
-        let pool = arc.lock().unwrap();
+        let pool = arc.state.lock().unwrap();
         let Some(updates) = pool.table_updates.as_ref() else {
             return;
         };
@@ -421,7 +541,7 @@ impl PendingMessage {
             },
         };
 
-        (api.dart_post_c_object)(self.port, &mut array);
+        (api.dart.post_c_object)(self.port, &mut array);
     }
 
     /// Sends a `[tag, false, connection_ptr]` message to this port.
@@ -441,7 +561,7 @@ impl PendingMessage {
             },
         };
 
-        (api.dart_post_c_object)(self.port, &mut array);
+        (api.dart.post_c_object)(self.port, &mut array);
     }
 }
 
@@ -533,18 +653,14 @@ pub struct PoolRequestHandle {
 
 impl Drop for PoolRequestHandle {
     fn drop(&mut self) {
-        let mut pool = self.pool.lock().unwrap();
+        let mut pool = self.pool.state.lock().unwrap();
         unsafe { pool.drop_waiter(self.node) };
     }
 }
 
-/// References to `sqlite3` and `Dart_DL` functions we want to use.
-///
-/// The Dart client will provide these function pointers because we want to link SQLite through
-/// hooks instead of adding it as a link-dependency of this crate.
 #[derive(Copy, Clone)]
 #[repr(C)]
-pub struct ExternalFunctions {
+pub struct SqliteFunctions {
     pub sqlite3_update_hook: extern "C" fn(
         Connection,
         Option<extern "C" fn(NonNull<c_void>, c_int, *const c_char, *const c_char, i64)>,
@@ -563,5 +679,21 @@ pub struct ExternalFunctions {
     pub sqlite3_get_autocommit: extern "C" fn(Connection) -> c_int,
     pub sqlite3_finalize: extern "C" fn(PreparedStatement) -> c_int,
     pub sqlite3_close_v2: extern "C" fn(Connection) -> c_int,
-    pub dart_post_c_object: extern "C" fn(port: DartPort, message: &mut RawDartCObject) -> bool,
+}
+
+/// References to `sqlite3` and `Dart_DL` functions we want to use.
+///
+/// The Dart client will provide these function pointers because we want to link SQLite through
+/// hooks instead of adding it as a link-dependency of this crate.
+#[derive(Copy, Clone)]
+pub struct ExternalFunctions {
+    pub sqlite: SqliteFunctions,
+    pub dart: dart::Functions,
+}
+
+#[derive(Copy, Clone)]
+#[repr(C)]
+pub struct DartLinkData {
+    pub sqlite: SqliteFunctions,
+    pub dart_api_data: *const c_void,
 }

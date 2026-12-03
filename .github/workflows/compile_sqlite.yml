@@ -210,7 +210,7 @@ jobs:
           retention-days: 1
 
   compile_wasm:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
         with:
@@ -231,6 +231,10 @@ jobs:
       - name: Download WASI SDK
         if: steps.cache_build.outputs.cache-hit != 'true'
         run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxml2
+          "${LLVM_PATH}/bin/wasm-ld" --version
+
           curl -fL https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-27/wasi-sdk-27.0-x86_64-linux.deb -o wasi-sdk.deb
           sudo dpkg -i wasi-sdk.deb
           wasi_resource_dir="$(/opt/wasi-sdk/bin/clang -print-resource-dir)"

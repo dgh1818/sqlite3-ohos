@@ -12,8 +12,8 @@ import 'dart:ffi' as ffi;
 
 final ffi.DynamicLibrary _lib = ffi.DynamicLibrary.open('libsqlite3.so');
 
-final ffi.Pointer<ffi.Pointer<sqlite3_char>> _sqlite3_temp_directorySlot =
-    _lib.lookup<ffi.Pointer<sqlite3_char>>('sqlite3_temp_directory');
+final ffi.Pointer<ffi.Pointer<sqlite3_char>> _sqlite3_temp_directorySlot = _lib
+    .lookup<ffi.Pointer<sqlite3_char>>('sqlite3_temp_directory');
 ffi.Pointer<sqlite3_char> get sqlite3_temp_directory =>
     _sqlite3_temp_directorySlot.value;
 set sqlite3_temp_directory(ffi.Pointer<sqlite3_char> value) =>
@@ -21,398 +21,1229 @@ set sqlite3_temp_directory(ffi.Pointer<sqlite3_char> value) =>
 
 typedef _c_sqlite3_initialize = ffi.Int Function();
 typedef _d_sqlite3_initialize = int Function();
-final _d_sqlite3_initialize sqlite3_initialize = _lib.lookupFunction<_c_sqlite3_initialize, _d_sqlite3_initialize>('sqlite3_initialize');
+final _d_sqlite3_initialize sqlite3_initialize = _lib
+    .lookupFunction<_c_sqlite3_initialize, _d_sqlite3_initialize>(
+      'sqlite3_initialize',
+    );
 
 typedef _c_sqlite3_free = ffi.Void Function(ffi.Pointer<ffi.Void>);
 typedef _d_sqlite3_free = void Function(ffi.Pointer<ffi.Void>);
-final _d_sqlite3_free sqlite3_free = _lib.lookupFunction<_c_sqlite3_free, _d_sqlite3_free>('sqlite3_free');
+final _d_sqlite3_free sqlite3_free = _lib
+    .lookupFunction<_c_sqlite3_free, _d_sqlite3_free>('sqlite3_free');
 
-typedef _c_sqlite3_open_v2 = ffi.Int Function( ffi.Pointer<sqlite3_char>, ffi.Pointer<ffi.Pointer<sqlite3>>, ffi.Int, ffi.Pointer<sqlite3_char>, );
-typedef _d_sqlite3_open_v2 = int Function(ffi.Pointer<sqlite3_char>, ffi.Pointer<ffi.Pointer<sqlite3>>, int, ffi.Pointer<sqlite3_char>);
-final _d_sqlite3_open_v2 sqlite3_open_v2 = _lib.lookupFunction<_c_sqlite3_open_v2, _d_sqlite3_open_v2>('sqlite3_open_v2');
+typedef _c_sqlite3_open_v2 =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3_char>,
+      ffi.Pointer<ffi.Pointer<sqlite3>>,
+      ffi.Int,
+      ffi.Pointer<sqlite3_char>,
+    );
+typedef _d_sqlite3_open_v2 =
+    int Function(
+      ffi.Pointer<sqlite3_char>,
+      ffi.Pointer<ffi.Pointer<sqlite3>>,
+      int,
+      ffi.Pointer<sqlite3_char>,
+    );
+final _d_sqlite3_open_v2 sqlite3_open_v2 = _lib
+    .lookupFunction<_c_sqlite3_open_v2, _d_sqlite3_open_v2>('sqlite3_open_v2');
 
 typedef _c_sqlite3_close_v2 = ffi.Int Function(ffi.Pointer<sqlite3>);
 typedef _d_sqlite3_close_v2 = int Function(ffi.Pointer<sqlite3>);
-final _d_sqlite3_close_v2 sqlite3_close_v2 = _lib.lookupFunction<_c_sqlite3_close_v2, _d_sqlite3_close_v2>('sqlite3_close_v2');
+final _d_sqlite3_close_v2 sqlite3_close_v2 = _lib
+    .lookupFunction<_c_sqlite3_close_v2, _d_sqlite3_close_v2>(
+      'sqlite3_close_v2',
+    );
 
-typedef _c_sqlite3_db_filename = ffi.Pointer<sqlite3_char> Function( ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, );
-typedef _d_sqlite3_db_filename = ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>);
-final _d_sqlite3_db_filename sqlite3_db_filename = _lib.lookupFunction<_c_sqlite3_db_filename, _d_sqlite3_db_filename>('sqlite3_db_filename');
+typedef _c_sqlite3_db_filename =
+    ffi.Pointer<sqlite3_char> Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+    );
+typedef _d_sqlite3_db_filename =
+    ffi.Pointer<sqlite3_char> Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+    );
+final _d_sqlite3_db_filename sqlite3_db_filename = _lib
+    .lookupFunction<_c_sqlite3_db_filename, _d_sqlite3_db_filename>(
+      'sqlite3_db_filename',
+    );
 
-typedef _c_sqlite3_compileoption_used = ffi.Int Function(ffi.Pointer<sqlite3_char>);
+typedef _c_sqlite3_compileoption_used =
+    ffi.Int Function(ffi.Pointer<sqlite3_char>);
 typedef _d_sqlite3_compileoption_used = int Function(ffi.Pointer<sqlite3_char>);
-final _d_sqlite3_compileoption_used sqlite3_compileoption_used = _lib.lookupFunction<_c_sqlite3_compileoption_used, _d_sqlite3_compileoption_used>('sqlite3_compileoption_used');
+final _d_sqlite3_compileoption_used sqlite3_compileoption_used = _lib
+    .lookupFunction<
+      _c_sqlite3_compileoption_used,
+      _d_sqlite3_compileoption_used
+    >('sqlite3_compileoption_used');
 
-typedef _c_sqlite3_compileoption_get = ffi.Pointer<sqlite3_char> Function(ffi.Int);
+typedef _c_sqlite3_compileoption_get =
+    ffi.Pointer<sqlite3_char> Function(ffi.Int);
 typedef _d_sqlite3_compileoption_get = ffi.Pointer<sqlite3_char> Function(int);
-final _d_sqlite3_compileoption_get sqlite3_compileoption_get = _lib.lookupFunction<_c_sqlite3_compileoption_get, _d_sqlite3_compileoption_get>('sqlite3_compileoption_get');
+final _d_sqlite3_compileoption_get sqlite3_compileoption_get = _lib
+    .lookupFunction<_c_sqlite3_compileoption_get, _d_sqlite3_compileoption_get>(
+      'sqlite3_compileoption_get',
+    );
 
-typedef _c_sqlite3_busy_handler = ffi.Int Function( ffi.Pointer<sqlite3>, ffi.Pointer< ffi.NativeFunction<ffi.Int Function(ffi.Pointer<ffi.Void>, ffi.Int)> >, ffi.Pointer<ffi.Void>, );
-typedef _d_sqlite3_busy_handler = int Function(ffi.Pointer<sqlite3>, ffi.Pointer< ffi.NativeFunction<ffi.Int Function(ffi.Pointer<ffi.Void>, ffi.Int)> >, ffi.Pointer<ffi.Void>);
-final _d_sqlite3_busy_handler sqlite3_busy_handler = _lib.lookupFunction<_c_sqlite3_busy_handler, _d_sqlite3_busy_handler>('sqlite3_busy_handler');
+typedef _c_sqlite3_busy_handler =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<
+        ffi.NativeFunction<ffi.Int Function(ffi.Pointer<ffi.Void>, ffi.Int)>
+      >,
+      ffi.Pointer<ffi.Void>,
+    );
+typedef _d_sqlite3_busy_handler =
+    int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<
+        ffi.NativeFunction<ffi.Int Function(ffi.Pointer<ffi.Void>, ffi.Int)>
+      >,
+      ffi.Pointer<ffi.Void>,
+    );
+final _d_sqlite3_busy_handler sqlite3_busy_handler = _lib
+    .lookupFunction<_c_sqlite3_busy_handler, _d_sqlite3_busy_handler>(
+      'sqlite3_busy_handler',
+    );
 
-typedef _c_sqlite3_extended_result_codes = ffi.Int Function(ffi.Pointer<sqlite3>, ffi.Int);
-typedef _d_sqlite3_extended_result_codes = int Function(ffi.Pointer<sqlite3>, int);
-final _d_sqlite3_extended_result_codes sqlite3_extended_result_codes = _lib.lookupFunction<_c_sqlite3_extended_result_codes, _d_sqlite3_extended_result_codes>('sqlite3_extended_result_codes');
+typedef _c_sqlite3_extended_result_codes =
+    ffi.Int Function(ffi.Pointer<sqlite3>, ffi.Int);
+typedef _d_sqlite3_extended_result_codes =
+    int Function(ffi.Pointer<sqlite3>, int);
+final _d_sqlite3_extended_result_codes sqlite3_extended_result_codes = _lib
+    .lookupFunction<
+      _c_sqlite3_extended_result_codes,
+      _d_sqlite3_extended_result_codes
+    >('sqlite3_extended_result_codes');
 
 typedef _c_sqlite3_extended_errcode = ffi.Int Function(ffi.Pointer<sqlite3>);
 typedef _d_sqlite3_extended_errcode = int Function(ffi.Pointer<sqlite3>);
-final _d_sqlite3_extended_errcode sqlite3_extended_errcode = _lib.lookupFunction<_c_sqlite3_extended_errcode, _d_sqlite3_extended_errcode>('sqlite3_extended_errcode');
+final _d_sqlite3_extended_errcode sqlite3_extended_errcode = _lib
+    .lookupFunction<_c_sqlite3_extended_errcode, _d_sqlite3_extended_errcode>(
+      'sqlite3_extended_errcode',
+    );
 
-typedef _c_sqlite3_errmsg = ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3>);
-typedef _d_sqlite3_errmsg = ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3>);
-final _d_sqlite3_errmsg sqlite3_errmsg = _lib.lookupFunction<_c_sqlite3_errmsg, _d_sqlite3_errmsg>('sqlite3_errmsg');
+typedef _c_sqlite3_errmsg =
+    ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3>);
+typedef _d_sqlite3_errmsg =
+    ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3>);
+final _d_sqlite3_errmsg sqlite3_errmsg = _lib
+    .lookupFunction<_c_sqlite3_errmsg, _d_sqlite3_errmsg>('sqlite3_errmsg');
 
 typedef _c_sqlite3_errstr = ffi.Pointer<sqlite3_char> Function(ffi.Int);
 typedef _d_sqlite3_errstr = ffi.Pointer<sqlite3_char> Function(int);
-final _d_sqlite3_errstr sqlite3_errstr = _lib.lookupFunction<_c_sqlite3_errstr, _d_sqlite3_errstr>('sqlite3_errstr');
+final _d_sqlite3_errstr sqlite3_errstr = _lib
+    .lookupFunction<_c_sqlite3_errstr, _d_sqlite3_errstr>('sqlite3_errstr');
 
 typedef _c_sqlite3_error_offset = ffi.Int Function(ffi.Pointer<sqlite3>);
 typedef _d_sqlite3_error_offset = int Function(ffi.Pointer<sqlite3>);
-final _d_sqlite3_error_offset sqlite3_error_offset = _lib.lookupFunction<_c_sqlite3_error_offset, _d_sqlite3_error_offset>('sqlite3_error_offset');
+final _d_sqlite3_error_offset sqlite3_error_offset = _lib
+    .lookupFunction<_c_sqlite3_error_offset, _d_sqlite3_error_offset>(
+      'sqlite3_error_offset',
+    );
 
 typedef _c_sqlite3_libversion = ffi.Pointer<sqlite3_char> Function();
 typedef _d_sqlite3_libversion = ffi.Pointer<sqlite3_char> Function();
-final _d_sqlite3_libversion sqlite3_libversion = _lib.lookupFunction<_c_sqlite3_libversion, _d_sqlite3_libversion>('sqlite3_libversion');
+final _d_sqlite3_libversion sqlite3_libversion = _lib
+    .lookupFunction<_c_sqlite3_libversion, _d_sqlite3_libversion>(
+      'sqlite3_libversion',
+    );
 
 typedef _c_sqlite3_sourceid = ffi.Pointer<sqlite3_char> Function();
 typedef _d_sqlite3_sourceid = ffi.Pointer<sqlite3_char> Function();
-final _d_sqlite3_sourceid sqlite3_sourceid = _lib.lookupFunction<_c_sqlite3_sourceid, _d_sqlite3_sourceid>('sqlite3_sourceid');
+final _d_sqlite3_sourceid sqlite3_sourceid = _lib
+    .lookupFunction<_c_sqlite3_sourceid, _d_sqlite3_sourceid>(
+      'sqlite3_sourceid',
+    );
 
 typedef _c_sqlite3_libversion_number = ffi.Int Function();
 typedef _d_sqlite3_libversion_number = int Function();
-final _d_sqlite3_libversion_number sqlite3_libversion_number = _lib.lookupFunction<_c_sqlite3_libversion_number, _d_sqlite3_libversion_number>('sqlite3_libversion_number');
+final _d_sqlite3_libversion_number sqlite3_libversion_number = _lib
+    .lookupFunction<_c_sqlite3_libversion_number, _d_sqlite3_libversion_number>(
+      'sqlite3_libversion_number',
+    );
 
 typedef _c_sqlite3_last_insert_rowid = ffi.Int64 Function(ffi.Pointer<sqlite3>);
 typedef _d_sqlite3_last_insert_rowid = int Function(ffi.Pointer<sqlite3>);
-final _d_sqlite3_last_insert_rowid sqlite3_last_insert_rowid = _lib.lookupFunction<_c_sqlite3_last_insert_rowid, _d_sqlite3_last_insert_rowid>('sqlite3_last_insert_rowid');
+final _d_sqlite3_last_insert_rowid sqlite3_last_insert_rowid = _lib
+    .lookupFunction<_c_sqlite3_last_insert_rowid, _d_sqlite3_last_insert_rowid>(
+      'sqlite3_last_insert_rowid',
+    );
 
 typedef _c_sqlite3_changes = ffi.Int Function(ffi.Pointer<sqlite3>);
 typedef _d_sqlite3_changes = int Function(ffi.Pointer<sqlite3>);
-final _d_sqlite3_changes sqlite3_changes = _lib.lookupFunction<_c_sqlite3_changes, _d_sqlite3_changes>('sqlite3_changes');
+final _d_sqlite3_changes sqlite3_changes = _lib
+    .lookupFunction<_c_sqlite3_changes, _d_sqlite3_changes>('sqlite3_changes');
 
-typedef _c_sqlite3_exec = ffi.Int Function( ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Pointer<sqlite3_char>>, );
-typedef _d_sqlite3_exec = int Function(ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Pointer<sqlite3_char>>);
-final _d_sqlite3_exec sqlite3_exec = _lib.lookupFunction<_c_sqlite3_exec, _d_sqlite3_exec>('sqlite3_exec');
+typedef _c_sqlite3_exec =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<ffi.Pointer<sqlite3_char>>,
+    );
+typedef _d_sqlite3_exec =
+    int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<ffi.Pointer<sqlite3_char>>,
+    );
+final _d_sqlite3_exec sqlite3_exec = _lib
+    .lookupFunction<_c_sqlite3_exec, _d_sqlite3_exec>('sqlite3_exec');
 
-typedef _c_sqlite3_update_hook = ffi.Pointer<ffi.Void> Function( ffi.Pointer<sqlite3>, ffi.Pointer< ffi.NativeFunction< ffi.Void Function( ffi.Pointer<ffi.Void>, ffi.Int, ffi.Pointer<sqlite3_char>, ffi.Pointer<sqlite3_char>, ffi.Int64, ) > >, ffi.Pointer<ffi.Void>, );
-typedef _d_sqlite3_update_hook = ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3>, ffi.Pointer< ffi.NativeFunction< ffi.Void Function( ffi.Pointer<ffi.Void>, ffi.Int, ffi.Pointer<sqlite3_char>, ffi.Pointer<sqlite3_char>, ffi.Int64, ) > >, ffi.Pointer<ffi.Void>);
-final _d_sqlite3_update_hook sqlite3_update_hook = _lib.lookupFunction<_c_sqlite3_update_hook, _d_sqlite3_update_hook>('sqlite3_update_hook');
+typedef _c_sqlite3_update_hook =
+    ffi.Pointer<ffi.Void> Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Int,
+            ffi.Pointer<sqlite3_char>,
+            ffi.Pointer<sqlite3_char>,
+            ffi.Int64,
+          )
+        >
+      >,
+      ffi.Pointer<ffi.Void>,
+    );
+typedef _d_sqlite3_update_hook =
+    ffi.Pointer<ffi.Void> Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Int,
+            ffi.Pointer<sqlite3_char>,
+            ffi.Pointer<sqlite3_char>,
+            ffi.Int64,
+          )
+        >
+      >,
+      ffi.Pointer<ffi.Void>,
+    );
+final _d_sqlite3_update_hook sqlite3_update_hook = _lib
+    .lookupFunction<_c_sqlite3_update_hook, _d_sqlite3_update_hook>(
+      'sqlite3_update_hook',
+    );
 
-typedef _c_sqlite3_commit_hook = ffi.Pointer<ffi.Void> Function( ffi.Pointer<sqlite3>, ffi.Pointer<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<ffi.Void>)>>, ffi.Pointer<ffi.Void>, );
-typedef _d_sqlite3_commit_hook = ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3>, ffi.Pointer<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<ffi.Void>)>>, ffi.Pointer<ffi.Void>);
-final _d_sqlite3_commit_hook sqlite3_commit_hook = _lib.lookupFunction<_c_sqlite3_commit_hook, _d_sqlite3_commit_hook>('sqlite3_commit_hook');
+typedef _c_sqlite3_commit_hook =
+    ffi.Pointer<ffi.Void> Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<ffi.Void>)>>,
+      ffi.Pointer<ffi.Void>,
+    );
+typedef _d_sqlite3_commit_hook =
+    ffi.Pointer<ffi.Void> Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<ffi.Void>)>>,
+      ffi.Pointer<ffi.Void>,
+    );
+final _d_sqlite3_commit_hook sqlite3_commit_hook = _lib
+    .lookupFunction<_c_sqlite3_commit_hook, _d_sqlite3_commit_hook>(
+      'sqlite3_commit_hook',
+    );
 
-typedef _c_sqlite3_rollback_hook = ffi.Pointer<ffi.Void> Function( ffi.Pointer<sqlite3>, ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>, ffi.Pointer<ffi.Void>, );
-typedef _d_sqlite3_rollback_hook = ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3>, ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>, ffi.Pointer<ffi.Void>);
-final _d_sqlite3_rollback_hook sqlite3_rollback_hook = _lib.lookupFunction<_c_sqlite3_rollback_hook, _d_sqlite3_rollback_hook>('sqlite3_rollback_hook');
+typedef _c_sqlite3_rollback_hook =
+    ffi.Pointer<ffi.Void> Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+      ffi.Pointer<ffi.Void>,
+    );
+typedef _d_sqlite3_rollback_hook =
+    ffi.Pointer<ffi.Void> Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+      ffi.Pointer<ffi.Void>,
+    );
+final _d_sqlite3_rollback_hook sqlite3_rollback_hook = _lib
+    .lookupFunction<_c_sqlite3_rollback_hook, _d_sqlite3_rollback_hook>(
+      'sqlite3_rollback_hook',
+    );
 
 typedef _c_sqlite3_get_autocommit = ffi.Int Function(ffi.Pointer<sqlite3>);
 typedef _d_sqlite3_get_autocommit = int Function(ffi.Pointer<sqlite3>);
-final _d_sqlite3_get_autocommit sqlite3_get_autocommit = _lib.lookupFunction<_c_sqlite3_get_autocommit, _d_sqlite3_get_autocommit>('sqlite3_get_autocommit');
+final _d_sqlite3_get_autocommit sqlite3_get_autocommit = _lib
+    .lookupFunction<_c_sqlite3_get_autocommit, _d_sqlite3_get_autocommit>(
+      'sqlite3_get_autocommit',
+    );
 
-typedef _c_sqlite3_prepare_v2 = ffi.Int Function( ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, ffi.Int, ffi.Pointer<ffi.Pointer<sqlite3_stmt>>, ffi.Pointer<ffi.Pointer<sqlite3_char>>, );
-typedef _d_sqlite3_prepare_v2 = int Function(ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, int, ffi.Pointer<ffi.Pointer<sqlite3_stmt>>, ffi.Pointer<ffi.Pointer<sqlite3_char>>);
-final _d_sqlite3_prepare_v2 sqlite3_prepare_v2 = _lib.lookupFunction<_c_sqlite3_prepare_v2, _d_sqlite3_prepare_v2>('sqlite3_prepare_v2');
+typedef _c_sqlite3_prepare_v2 =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Int,
+      ffi.Pointer<ffi.Pointer<sqlite3_stmt>>,
+      ffi.Pointer<ffi.Pointer<sqlite3_char>>,
+    );
+typedef _d_sqlite3_prepare_v2 =
+    int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      int,
+      ffi.Pointer<ffi.Pointer<sqlite3_stmt>>,
+      ffi.Pointer<ffi.Pointer<sqlite3_char>>,
+    );
+final _d_sqlite3_prepare_v2 sqlite3_prepare_v2 = _lib
+    .lookupFunction<_c_sqlite3_prepare_v2, _d_sqlite3_prepare_v2>(
+      'sqlite3_prepare_v2',
+    );
 
-typedef _c_sqlite3_prepare_v3 = ffi.Int Function( ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, ffi.Int, ffi.UnsignedInt, ffi.Pointer<ffi.Pointer<sqlite3_stmt>>, ffi.Pointer<ffi.Pointer<sqlite3_char>>, );
-typedef _d_sqlite3_prepare_v3 = int Function(ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, int, int, ffi.Pointer<ffi.Pointer<sqlite3_stmt>>, ffi.Pointer<ffi.Pointer<sqlite3_char>>);
-final _d_sqlite3_prepare_v3 sqlite3_prepare_v3 = _lib.lookupFunction<_c_sqlite3_prepare_v3, _d_sqlite3_prepare_v3>('sqlite3_prepare_v3');
+typedef _c_sqlite3_prepare_v3 =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Int,
+      ffi.UnsignedInt,
+      ffi.Pointer<ffi.Pointer<sqlite3_stmt>>,
+      ffi.Pointer<ffi.Pointer<sqlite3_char>>,
+    );
+typedef _d_sqlite3_prepare_v3 =
+    int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      int,
+      int,
+      ffi.Pointer<ffi.Pointer<sqlite3_stmt>>,
+      ffi.Pointer<ffi.Pointer<sqlite3_char>>,
+    );
+final _d_sqlite3_prepare_v3 sqlite3_prepare_v3 = _lib
+    .lookupFunction<_c_sqlite3_prepare_v3, _d_sqlite3_prepare_v3>(
+      'sqlite3_prepare_v3',
+    );
 
 typedef _c_sqlite3_finalize = ffi.Int Function(ffi.Pointer<sqlite3_stmt>);
 typedef _d_sqlite3_finalize = int Function(ffi.Pointer<sqlite3_stmt>);
-final _d_sqlite3_finalize sqlite3_finalize = _lib.lookupFunction<_c_sqlite3_finalize, _d_sqlite3_finalize>('sqlite3_finalize');
+final _d_sqlite3_finalize sqlite3_finalize = _lib
+    .lookupFunction<_c_sqlite3_finalize, _d_sqlite3_finalize>(
+      'sqlite3_finalize',
+    );
 
 typedef _c_sqlite3_step = ffi.Int Function(ffi.Pointer<sqlite3_stmt>);
 typedef _d_sqlite3_step = int Function(ffi.Pointer<sqlite3_stmt>);
-final _d_sqlite3_step sqlite3_step = _lib.lookupFunction<_c_sqlite3_step, _d_sqlite3_step>('sqlite3_step');
+final _d_sqlite3_step sqlite3_step = _lib
+    .lookupFunction<_c_sqlite3_step, _d_sqlite3_step>('sqlite3_step');
 
 typedef _c_sqlite3_reset = ffi.Int Function(ffi.Pointer<sqlite3_stmt>);
 typedef _d_sqlite3_reset = int Function(ffi.Pointer<sqlite3_stmt>);
-final _d_sqlite3_reset sqlite3_reset = _lib.lookupFunction<_c_sqlite3_reset, _d_sqlite3_reset>('sqlite3_reset');
+final _d_sqlite3_reset sqlite3_reset = _lib
+    .lookupFunction<_c_sqlite3_reset, _d_sqlite3_reset>('sqlite3_reset');
 
 typedef _c_sqlite3_stmt_isexplain = ffi.Int Function(ffi.Pointer<sqlite3_stmt>);
 typedef _d_sqlite3_stmt_isexplain = int Function(ffi.Pointer<sqlite3_stmt>);
-final _d_sqlite3_stmt_isexplain sqlite3_stmt_isexplain = _lib.lookupFunction<_c_sqlite3_stmt_isexplain, _d_sqlite3_stmt_isexplain>('sqlite3_stmt_isexplain');
+final _d_sqlite3_stmt_isexplain sqlite3_stmt_isexplain = _lib
+    .lookupFunction<_c_sqlite3_stmt_isexplain, _d_sqlite3_stmt_isexplain>(
+      'sqlite3_stmt_isexplain',
+    );
 
 typedef _c_sqlite3_stmt_readonly = ffi.Int Function(ffi.Pointer<sqlite3_stmt>);
 typedef _d_sqlite3_stmt_readonly = int Function(ffi.Pointer<sqlite3_stmt>);
-final _d_sqlite3_stmt_readonly sqlite3_stmt_readonly = _lib.lookupFunction<_c_sqlite3_stmt_readonly, _d_sqlite3_stmt_readonly>('sqlite3_stmt_readonly');
+final _d_sqlite3_stmt_readonly sqlite3_stmt_readonly = _lib
+    .lookupFunction<_c_sqlite3_stmt_readonly, _d_sqlite3_stmt_readonly>(
+      'sqlite3_stmt_readonly',
+    );
 
 typedef _c_sqlite3_column_count = ffi.Int Function(ffi.Pointer<sqlite3_stmt>);
 typedef _d_sqlite3_column_count = int Function(ffi.Pointer<sqlite3_stmt>);
-final _d_sqlite3_column_count sqlite3_column_count = _lib.lookupFunction<_c_sqlite3_column_count, _d_sqlite3_column_count>('sqlite3_column_count');
+final _d_sqlite3_column_count sqlite3_column_count = _lib
+    .lookupFunction<_c_sqlite3_column_count, _d_sqlite3_column_count>(
+      'sqlite3_column_count',
+    );
 
-typedef _c_sqlite3_bind_parameter_count = ffi.Int Function(ffi.Pointer<sqlite3_stmt>);
-typedef _d_sqlite3_bind_parameter_count = int Function(ffi.Pointer<sqlite3_stmt>);
-final _d_sqlite3_bind_parameter_count sqlite3_bind_parameter_count = _lib.lookupFunction<_c_sqlite3_bind_parameter_count, _d_sqlite3_bind_parameter_count>('sqlite3_bind_parameter_count');
+typedef _c_sqlite3_bind_parameter_count =
+    ffi.Int Function(ffi.Pointer<sqlite3_stmt>);
+typedef _d_sqlite3_bind_parameter_count =
+    int Function(ffi.Pointer<sqlite3_stmt>);
+final _d_sqlite3_bind_parameter_count sqlite3_bind_parameter_count = _lib
+    .lookupFunction<
+      _c_sqlite3_bind_parameter_count,
+      _d_sqlite3_bind_parameter_count
+    >('sqlite3_bind_parameter_count');
 
-typedef _c_sqlite3_bind_parameter_index = ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Pointer<sqlite3_char>);
-typedef _d_sqlite3_bind_parameter_index = int Function(ffi.Pointer<sqlite3_stmt>, ffi.Pointer<sqlite3_char>);
-final _d_sqlite3_bind_parameter_index sqlite3_bind_parameter_index = _lib.lookupFunction<_c_sqlite3_bind_parameter_index, _d_sqlite3_bind_parameter_index>('sqlite3_bind_parameter_index');
+typedef _c_sqlite3_bind_parameter_index =
+    ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Pointer<sqlite3_char>);
+typedef _d_sqlite3_bind_parameter_index =
+    int Function(ffi.Pointer<sqlite3_stmt>, ffi.Pointer<sqlite3_char>);
+final _d_sqlite3_bind_parameter_index sqlite3_bind_parameter_index = _lib
+    .lookupFunction<
+      _c_sqlite3_bind_parameter_index,
+      _d_sqlite3_bind_parameter_index
+    >('sqlite3_bind_parameter_index');
 
-typedef _c_sqlite3_column_name = ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
-typedef _d_sqlite3_column_name = ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>, int);
-final _d_sqlite3_column_name sqlite3_column_name = _lib.lookupFunction<_c_sqlite3_column_name, _d_sqlite3_column_name>('sqlite3_column_name');
+typedef _c_sqlite3_column_name =
+    ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
+typedef _d_sqlite3_column_name =
+    ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>, int);
+final _d_sqlite3_column_name sqlite3_column_name = _lib
+    .lookupFunction<_c_sqlite3_column_name, _d_sqlite3_column_name>(
+      'sqlite3_column_name',
+    );
 
-typedef _c_sqlite3_column_table_name = ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
-typedef _d_sqlite3_column_table_name = ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>, int);
-final _d_sqlite3_column_table_name sqlite3_column_table_name = _lib.lookupFunction<_c_sqlite3_column_table_name, _d_sqlite3_column_table_name>('sqlite3_column_table_name');
+typedef _c_sqlite3_column_table_name =
+    ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
+typedef _d_sqlite3_column_table_name =
+    ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>, int);
+final _d_sqlite3_column_table_name sqlite3_column_table_name = _lib
+    .lookupFunction<_c_sqlite3_column_table_name, _d_sqlite3_column_table_name>(
+      'sqlite3_column_table_name',
+    );
 
-typedef _c_sqlite3_bind_blob64 = ffi.Int Function( ffi.Pointer<sqlite3_stmt>, ffi.Int, ffi.Pointer<ffi.Void>, ffi.Uint64, ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>, );
-typedef _d_sqlite3_bind_blob64 = int Function(ffi.Pointer<sqlite3_stmt>, int, ffi.Pointer<ffi.Void>, int, ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>);
-final _d_sqlite3_bind_blob64 sqlite3_bind_blob64 = _lib.lookupFunction<_c_sqlite3_bind_blob64, _d_sqlite3_bind_blob64>('sqlite3_bind_blob64');
+typedef _c_sqlite3_bind_blob64 =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3_stmt>,
+      ffi.Int,
+      ffi.Pointer<ffi.Void>,
+      ffi.Uint64,
+      ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+    );
+typedef _d_sqlite3_bind_blob64 =
+    int Function(
+      ffi.Pointer<sqlite3_stmt>,
+      int,
+      ffi.Pointer<ffi.Void>,
+      int,
+      ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+    );
+final _d_sqlite3_bind_blob64 sqlite3_bind_blob64 = _lib
+    .lookupFunction<_c_sqlite3_bind_blob64, _d_sqlite3_bind_blob64>(
+      'sqlite3_bind_blob64',
+    );
 
-typedef _c_sqlite3_bind_double = ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Int, ffi.Double);
-typedef _d_sqlite3_bind_double = int Function(ffi.Pointer<sqlite3_stmt>, int, double);
-final _d_sqlite3_bind_double sqlite3_bind_double = _lib.lookupFunction<_c_sqlite3_bind_double, _d_sqlite3_bind_double>('sqlite3_bind_double');
+typedef _c_sqlite3_bind_double =
+    ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Int, ffi.Double);
+typedef _d_sqlite3_bind_double =
+    int Function(ffi.Pointer<sqlite3_stmt>, int, double);
+final _d_sqlite3_bind_double sqlite3_bind_double = _lib
+    .lookupFunction<_c_sqlite3_bind_double, _d_sqlite3_bind_double>(
+      'sqlite3_bind_double',
+    );
 
-typedef _c_sqlite3_bind_int64 = ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Int, ffi.Int64);
-typedef _d_sqlite3_bind_int64 = int Function(ffi.Pointer<sqlite3_stmt>, int, int);
-final _d_sqlite3_bind_int64 sqlite3_bind_int64 = _lib.lookupFunction<_c_sqlite3_bind_int64, _d_sqlite3_bind_int64>('sqlite3_bind_int64');
+typedef _c_sqlite3_bind_int64 =
+    ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Int, ffi.Int64);
+typedef _d_sqlite3_bind_int64 =
+    int Function(ffi.Pointer<sqlite3_stmt>, int, int);
+final _d_sqlite3_bind_int64 sqlite3_bind_int64 = _lib
+    .lookupFunction<_c_sqlite3_bind_int64, _d_sqlite3_bind_int64>(
+      'sqlite3_bind_int64',
+    );
 
-typedef _c_sqlite3_bind_null = ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
+typedef _c_sqlite3_bind_null =
+    ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
 typedef _d_sqlite3_bind_null = int Function(ffi.Pointer<sqlite3_stmt>, int);
-final _d_sqlite3_bind_null sqlite3_bind_null = _lib.lookupFunction<_c_sqlite3_bind_null, _d_sqlite3_bind_null>('sqlite3_bind_null');
+final _d_sqlite3_bind_null sqlite3_bind_null = _lib
+    .lookupFunction<_c_sqlite3_bind_null, _d_sqlite3_bind_null>(
+      'sqlite3_bind_null',
+    );
 
-typedef _c_sqlite3_bind_text = ffi.Int Function( ffi.Pointer<sqlite3_stmt>, ffi.Int, ffi.Pointer<sqlite3_char>, ffi.Int, ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>, );
-typedef _d_sqlite3_bind_text = int Function(ffi.Pointer<sqlite3_stmt>, int, ffi.Pointer<sqlite3_char>, int, ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>);
-final _d_sqlite3_bind_text sqlite3_bind_text = _lib.lookupFunction<_c_sqlite3_bind_text, _d_sqlite3_bind_text>('sqlite3_bind_text');
+typedef _c_sqlite3_bind_text =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3_stmt>,
+      ffi.Int,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Int,
+      ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+    );
+typedef _d_sqlite3_bind_text =
+    int Function(
+      ffi.Pointer<sqlite3_stmt>,
+      int,
+      ffi.Pointer<sqlite3_char>,
+      int,
+      ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+    );
+final _d_sqlite3_bind_text sqlite3_bind_text = _lib
+    .lookupFunction<_c_sqlite3_bind_text, _d_sqlite3_bind_text>(
+      'sqlite3_bind_text',
+    );
 
-typedef _c_sqlite3_column_blob = ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
-typedef _d_sqlite3_column_blob = ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_stmt>, int);
-final _d_sqlite3_column_blob sqlite3_column_blob = _lib.lookupFunction<_c_sqlite3_column_blob, _d_sqlite3_column_blob>('sqlite3_column_blob');
+typedef _c_sqlite3_column_blob =
+    ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
+typedef _d_sqlite3_column_blob =
+    ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_stmt>, int);
+final _d_sqlite3_column_blob sqlite3_column_blob = _lib
+    .lookupFunction<_c_sqlite3_column_blob, _d_sqlite3_column_blob>(
+      'sqlite3_column_blob',
+    );
 
-typedef _c_sqlite3_column_double = ffi.Double Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
-typedef _d_sqlite3_column_double = double Function(ffi.Pointer<sqlite3_stmt>, int);
-final _d_sqlite3_column_double sqlite3_column_double = _lib.lookupFunction<_c_sqlite3_column_double, _d_sqlite3_column_double>('sqlite3_column_double');
+typedef _c_sqlite3_column_double =
+    ffi.Double Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
+typedef _d_sqlite3_column_double =
+    double Function(ffi.Pointer<sqlite3_stmt>, int);
+final _d_sqlite3_column_double sqlite3_column_double = _lib
+    .lookupFunction<_c_sqlite3_column_double, _d_sqlite3_column_double>(
+      'sqlite3_column_double',
+    );
 
-typedef _c_sqlite3_column_int64 = ffi.Int64 Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
+typedef _c_sqlite3_column_int64 =
+    ffi.Int64 Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
 typedef _d_sqlite3_column_int64 = int Function(ffi.Pointer<sqlite3_stmt>, int);
-final _d_sqlite3_column_int64 sqlite3_column_int64 = _lib.lookupFunction<_c_sqlite3_column_int64, _d_sqlite3_column_int64>('sqlite3_column_int64');
+final _d_sqlite3_column_int64 sqlite3_column_int64 = _lib
+    .lookupFunction<_c_sqlite3_column_int64, _d_sqlite3_column_int64>(
+      'sqlite3_column_int64',
+    );
 
-typedef _c_sqlite3_column_text = ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
-typedef _d_sqlite3_column_text = ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>, int);
-final _d_sqlite3_column_text sqlite3_column_text = _lib.lookupFunction<_c_sqlite3_column_text, _d_sqlite3_column_text>('sqlite3_column_text');
+typedef _c_sqlite3_column_text =
+    ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
+typedef _d_sqlite3_column_text =
+    ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_stmt>, int);
+final _d_sqlite3_column_text sqlite3_column_text = _lib
+    .lookupFunction<_c_sqlite3_column_text, _d_sqlite3_column_text>(
+      'sqlite3_column_text',
+    );
 
-typedef _c_sqlite3_column_bytes = ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
+typedef _c_sqlite3_column_bytes =
+    ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
 typedef _d_sqlite3_column_bytes = int Function(ffi.Pointer<sqlite3_stmt>, int);
-final _d_sqlite3_column_bytes sqlite3_column_bytes = _lib.lookupFunction<_c_sqlite3_column_bytes, _d_sqlite3_column_bytes>('sqlite3_column_bytes');
+final _d_sqlite3_column_bytes sqlite3_column_bytes = _lib
+    .lookupFunction<_c_sqlite3_column_bytes, _d_sqlite3_column_bytes>(
+      'sqlite3_column_bytes',
+    );
 
-typedef _c_sqlite3_column_type = ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
+typedef _c_sqlite3_column_type =
+    ffi.Int Function(ffi.Pointer<sqlite3_stmt>, ffi.Int);
 typedef _d_sqlite3_column_type = int Function(ffi.Pointer<sqlite3_stmt>, int);
-final _d_sqlite3_column_type sqlite3_column_type = _lib.lookupFunction<_c_sqlite3_column_type, _d_sqlite3_column_type>('sqlite3_column_type');
+final _d_sqlite3_column_type sqlite3_column_type = _lib
+    .lookupFunction<_c_sqlite3_column_type, _d_sqlite3_column_type>(
+      'sqlite3_column_type',
+    );
 
-typedef _c_sqlite3_value_blob = ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_value>);
-typedef _d_sqlite3_value_blob = ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_value>);
-final _d_sqlite3_value_blob sqlite3_value_blob = _lib.lookupFunction<_c_sqlite3_value_blob, _d_sqlite3_value_blob>('sqlite3_value_blob');
+typedef _c_sqlite3_value_blob =
+    ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_value>);
+typedef _d_sqlite3_value_blob =
+    ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_value>);
+final _d_sqlite3_value_blob sqlite3_value_blob = _lib
+    .lookupFunction<_c_sqlite3_value_blob, _d_sqlite3_value_blob>(
+      'sqlite3_value_blob',
+    );
 
-typedef _c_sqlite3_value_double = ffi.Double Function(ffi.Pointer<sqlite3_value>);
+typedef _c_sqlite3_value_double =
+    ffi.Double Function(ffi.Pointer<sqlite3_value>);
 typedef _d_sqlite3_value_double = double Function(ffi.Pointer<sqlite3_value>);
-final _d_sqlite3_value_double sqlite3_value_double = _lib.lookupFunction<_c_sqlite3_value_double, _d_sqlite3_value_double>('sqlite3_value_double');
+final _d_sqlite3_value_double sqlite3_value_double = _lib
+    .lookupFunction<_c_sqlite3_value_double, _d_sqlite3_value_double>(
+      'sqlite3_value_double',
+    );
 
 typedef _c_sqlite3_value_type = ffi.Int Function(ffi.Pointer<sqlite3_value>);
 typedef _d_sqlite3_value_type = int Function(ffi.Pointer<sqlite3_value>);
-final _d_sqlite3_value_type sqlite3_value_type = _lib.lookupFunction<_c_sqlite3_value_type, _d_sqlite3_value_type>('sqlite3_value_type');
+final _d_sqlite3_value_type sqlite3_value_type = _lib
+    .lookupFunction<_c_sqlite3_value_type, _d_sqlite3_value_type>(
+      'sqlite3_value_type',
+    );
 
 typedef _c_sqlite3_value_int64 = ffi.Int64 Function(ffi.Pointer<sqlite3_value>);
 typedef _d_sqlite3_value_int64 = int Function(ffi.Pointer<sqlite3_value>);
-final _d_sqlite3_value_int64 sqlite3_value_int64 = _lib.lookupFunction<_c_sqlite3_value_int64, _d_sqlite3_value_int64>('sqlite3_value_int64');
+final _d_sqlite3_value_int64 sqlite3_value_int64 = _lib
+    .lookupFunction<_c_sqlite3_value_int64, _d_sqlite3_value_int64>(
+      'sqlite3_value_int64',
+    );
 
-typedef _c_sqlite3_value_text = ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_value>);
-typedef _d_sqlite3_value_text = ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_value>);
-final _d_sqlite3_value_text sqlite3_value_text = _lib.lookupFunction<_c_sqlite3_value_text, _d_sqlite3_value_text>('sqlite3_value_text');
+typedef _c_sqlite3_value_text =
+    ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_value>);
+typedef _d_sqlite3_value_text =
+    ffi.Pointer<sqlite3_char> Function(ffi.Pointer<sqlite3_value>);
+final _d_sqlite3_value_text sqlite3_value_text = _lib
+    .lookupFunction<_c_sqlite3_value_text, _d_sqlite3_value_text>(
+      'sqlite3_value_text',
+    );
 
 typedef _c_sqlite3_value_bytes = ffi.Int Function(ffi.Pointer<sqlite3_value>);
 typedef _d_sqlite3_value_bytes = int Function(ffi.Pointer<sqlite3_value>);
-final _d_sqlite3_value_bytes sqlite3_value_bytes = _lib.lookupFunction<_c_sqlite3_value_bytes, _d_sqlite3_value_bytes>('sqlite3_value_bytes');
+final _d_sqlite3_value_bytes sqlite3_value_bytes = _lib
+    .lookupFunction<_c_sqlite3_value_bytes, _d_sqlite3_value_bytes>(
+      'sqlite3_value_bytes',
+    );
 
-typedef _c_sqlite3_value_subtype = ffi.UnsignedInt Function(ffi.Pointer<sqlite3_value>);
+typedef _c_sqlite3_value_subtype =
+    ffi.UnsignedInt Function(ffi.Pointer<sqlite3_value>);
 typedef _d_sqlite3_value_subtype = int Function(ffi.Pointer<sqlite3_value>);
-final _d_sqlite3_value_subtype sqlite3_value_subtype = _lib.lookupFunction<_c_sqlite3_value_subtype, _d_sqlite3_value_subtype>('sqlite3_value_subtype');
+final _d_sqlite3_value_subtype sqlite3_value_subtype = _lib
+    .lookupFunction<_c_sqlite3_value_subtype, _d_sqlite3_value_subtype>(
+      'sqlite3_value_subtype',
+    );
 
-typedef _c_sqlite3_create_function_v2 = ffi.Int Function( ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, ffi.Int, ffi.Int, ffi.Pointer<ffi.Void>, ffi.Pointer< ffi.NativeFunction< ffi.Void Function( ffi.Pointer<sqlite3_context>, ffi.Int, ffi.Pointer<ffi.Pointer<sqlite3_value>>, ) > >, ffi.Pointer< ffi.NativeFunction< ffi.Void Function( ffi.Pointer<sqlite3_context>, ffi.Int, ffi.Pointer<ffi.Pointer<sqlite3_value>>, ) > >, ffi.Pointer< ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_context>)> >, ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>, );
-typedef _d_sqlite3_create_function_v2 = int Function(ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, int, int, ffi.Pointer<ffi.Void>, ffi.Pointer< ffi.NativeFunction< ffi.Void Function( ffi.Pointer<sqlite3_context>, ffi.Int, ffi.Pointer<ffi.Pointer<sqlite3_value>>, ) > >, ffi.Pointer< ffi.NativeFunction< ffi.Void Function( ffi.Pointer<sqlite3_context>, ffi.Int, ffi.Pointer<ffi.Pointer<sqlite3_value>>, ) > >, ffi.Pointer< ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_context>)> >, ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>);
-final _d_sqlite3_create_function_v2 sqlite3_create_function_v2 = _lib.lookupFunction<_c_sqlite3_create_function_v2, _d_sqlite3_create_function_v2>('sqlite3_create_function_v2');
+typedef _c_sqlite3_create_function_v2 =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Int,
+      ffi.Int,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Pointer<sqlite3_context>,
+            ffi.Int,
+            ffi.Pointer<ffi.Pointer<sqlite3_value>>,
+          )
+        >
+      >,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Pointer<sqlite3_context>,
+            ffi.Int,
+            ffi.Pointer<ffi.Pointer<sqlite3_value>>,
+          )
+        >
+      >,
+      ffi.Pointer<
+        ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_context>)>
+      >,
+      ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+    );
+typedef _d_sqlite3_create_function_v2 =
+    int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      int,
+      int,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Pointer<sqlite3_context>,
+            ffi.Int,
+            ffi.Pointer<ffi.Pointer<sqlite3_value>>,
+          )
+        >
+      >,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Pointer<sqlite3_context>,
+            ffi.Int,
+            ffi.Pointer<ffi.Pointer<sqlite3_value>>,
+          )
+        >
+      >,
+      ffi.Pointer<
+        ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_context>)>
+      >,
+      ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+    );
+final _d_sqlite3_create_function_v2 sqlite3_create_function_v2 = _lib
+    .lookupFunction<
+      _c_sqlite3_create_function_v2,
+      _d_sqlite3_create_function_v2
+    >('sqlite3_create_function_v2');
 
-typedef _c_sqlite3_create_window_function = ffi.Int Function( ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, ffi.Int, ffi.Int, ffi.Pointer<ffi.Void>, ffi.Pointer< ffi.NativeFunction< ffi.Void Function( ffi.Pointer<sqlite3_context>, ffi.Int, ffi.Pointer<ffi.Pointer<sqlite3_value>>, ) > >, ffi.Pointer< ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_context>)> >, ffi.Pointer< ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_context>)> >, ffi.Pointer< ffi.NativeFunction< ffi.Void Function( ffi.Pointer<sqlite3_context>, ffi.Int, ffi.Pointer<ffi.Pointer<sqlite3_value>>, ) > >, ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>, );
-typedef _d_sqlite3_create_window_function = int Function(ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, int, int, ffi.Pointer<ffi.Void>, ffi.Pointer< ffi.NativeFunction< ffi.Void Function( ffi.Pointer<sqlite3_context>, ffi.Int, ffi.Pointer<ffi.Pointer<sqlite3_value>>, ) > >, ffi.Pointer< ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_context>)> >, ffi.Pointer< ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_context>)> >, ffi.Pointer< ffi.NativeFunction< ffi.Void Function( ffi.Pointer<sqlite3_context>, ffi.Int, ffi.Pointer<ffi.Pointer<sqlite3_value>>, ) > >, ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>);
-final _d_sqlite3_create_window_function sqlite3_create_window_function = _lib.lookupFunction<_c_sqlite3_create_window_function, _d_sqlite3_create_window_function>('sqlite3_create_window_function');
+typedef _c_sqlite3_create_window_function =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Int,
+      ffi.Int,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Pointer<sqlite3_context>,
+            ffi.Int,
+            ffi.Pointer<ffi.Pointer<sqlite3_value>>,
+          )
+        >
+      >,
+      ffi.Pointer<
+        ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_context>)>
+      >,
+      ffi.Pointer<
+        ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_context>)>
+      >,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Pointer<sqlite3_context>,
+            ffi.Int,
+            ffi.Pointer<ffi.Pointer<sqlite3_value>>,
+          )
+        >
+      >,
+      ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+    );
+typedef _d_sqlite3_create_window_function =
+    int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      int,
+      int,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Pointer<sqlite3_context>,
+            ffi.Int,
+            ffi.Pointer<ffi.Pointer<sqlite3_value>>,
+          )
+        >
+      >,
+      ffi.Pointer<
+        ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_context>)>
+      >,
+      ffi.Pointer<
+        ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3_context>)>
+      >,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Pointer<sqlite3_context>,
+            ffi.Int,
+            ffi.Pointer<ffi.Pointer<sqlite3_value>>,
+          )
+        >
+      >,
+      ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+    );
+final _d_sqlite3_create_window_function sqlite3_create_window_function = _lib
+    .lookupFunction<
+      _c_sqlite3_create_window_function,
+      _d_sqlite3_create_window_function
+    >('sqlite3_create_window_function');
 
-typedef _c_sqlite3_aggregate_context = ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_context>, ffi.Int);
-typedef _d_sqlite3_aggregate_context = ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_context>, int);
-final _d_sqlite3_aggregate_context sqlite3_aggregate_context = _lib.lookupFunction<_c_sqlite3_aggregate_context, _d_sqlite3_aggregate_context>('sqlite3_aggregate_context');
+typedef _c_sqlite3_aggregate_context =
+    ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_context>, ffi.Int);
+typedef _d_sqlite3_aggregate_context =
+    ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_context>, int);
+final _d_sqlite3_aggregate_context sqlite3_aggregate_context = _lib
+    .lookupFunction<_c_sqlite3_aggregate_context, _d_sqlite3_aggregate_context>(
+      'sqlite3_aggregate_context',
+    );
 
-typedef _c_sqlite3_user_data = ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_context>);
-typedef _d_sqlite3_user_data = ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_context>);
-final _d_sqlite3_user_data sqlite3_user_data = _lib.lookupFunction<_c_sqlite3_user_data, _d_sqlite3_user_data>('sqlite3_user_data');
+typedef _c_sqlite3_user_data =
+    ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_context>);
+typedef _d_sqlite3_user_data =
+    ffi.Pointer<ffi.Void> Function(ffi.Pointer<sqlite3_context>);
+final _d_sqlite3_user_data sqlite3_user_data = _lib
+    .lookupFunction<_c_sqlite3_user_data, _d_sqlite3_user_data>(
+      'sqlite3_user_data',
+    );
 
-typedef _c_sqlite3_result_blob64 = ffi.Void Function( ffi.Pointer<sqlite3_context>, ffi.Pointer<ffi.Void>, ffi.Uint64, ffi.Pointer<ffi.Void>, );
-typedef _d_sqlite3_result_blob64 = void Function(ffi.Pointer<sqlite3_context>, ffi.Pointer<ffi.Void>, int, ffi.Pointer<ffi.Void>);
-final _d_sqlite3_result_blob64 sqlite3_result_blob64 = _lib.lookupFunction<_c_sqlite3_result_blob64, _d_sqlite3_result_blob64>('sqlite3_result_blob64');
+typedef _c_sqlite3_result_blob64 =
+    ffi.Void Function(
+      ffi.Pointer<sqlite3_context>,
+      ffi.Pointer<ffi.Void>,
+      ffi.Uint64,
+      ffi.Pointer<ffi.Void>,
+    );
+typedef _d_sqlite3_result_blob64 =
+    void Function(
+      ffi.Pointer<sqlite3_context>,
+      ffi.Pointer<ffi.Void>,
+      int,
+      ffi.Pointer<ffi.Void>,
+    );
+final _d_sqlite3_result_blob64 sqlite3_result_blob64 = _lib
+    .lookupFunction<_c_sqlite3_result_blob64, _d_sqlite3_result_blob64>(
+      'sqlite3_result_blob64',
+    );
 
-typedef _c_sqlite3_result_double = ffi.Void Function(ffi.Pointer<sqlite3_context>, ffi.Double);
-typedef _d_sqlite3_result_double = void Function(ffi.Pointer<sqlite3_context>, double);
-final _d_sqlite3_result_double sqlite3_result_double = _lib.lookupFunction<_c_sqlite3_result_double, _d_sqlite3_result_double>('sqlite3_result_double');
+typedef _c_sqlite3_result_double =
+    ffi.Void Function(ffi.Pointer<sqlite3_context>, ffi.Double);
+typedef _d_sqlite3_result_double =
+    void Function(ffi.Pointer<sqlite3_context>, double);
+final _d_sqlite3_result_double sqlite3_result_double = _lib
+    .lookupFunction<_c_sqlite3_result_double, _d_sqlite3_result_double>(
+      'sqlite3_result_double',
+    );
 
-typedef _c_sqlite3_result_error = ffi.Void Function( ffi.Pointer<sqlite3_context>, ffi.Pointer<sqlite3_char>, ffi.Int, );
-typedef _d_sqlite3_result_error = void Function(ffi.Pointer<sqlite3_context>, ffi.Pointer<sqlite3_char>, int);
-final _d_sqlite3_result_error sqlite3_result_error = _lib.lookupFunction<_c_sqlite3_result_error, _d_sqlite3_result_error>('sqlite3_result_error');
+typedef _c_sqlite3_result_error =
+    ffi.Void Function(
+      ffi.Pointer<sqlite3_context>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Int,
+    );
+typedef _d_sqlite3_result_error =
+    void Function(ffi.Pointer<sqlite3_context>, ffi.Pointer<sqlite3_char>, int);
+final _d_sqlite3_result_error sqlite3_result_error = _lib
+    .lookupFunction<_c_sqlite3_result_error, _d_sqlite3_result_error>(
+      'sqlite3_result_error',
+    );
 
-typedef _c_sqlite3_result_int64 = ffi.Void Function(ffi.Pointer<sqlite3_context>, ffi.Int64);
-typedef _d_sqlite3_result_int64 = void Function(ffi.Pointer<sqlite3_context>, int);
-final _d_sqlite3_result_int64 sqlite3_result_int64 = _lib.lookupFunction<_c_sqlite3_result_int64, _d_sqlite3_result_int64>('sqlite3_result_int64');
+typedef _c_sqlite3_result_int64 =
+    ffi.Void Function(ffi.Pointer<sqlite3_context>, ffi.Int64);
+typedef _d_sqlite3_result_int64 =
+    void Function(ffi.Pointer<sqlite3_context>, int);
+final _d_sqlite3_result_int64 sqlite3_result_int64 = _lib
+    .lookupFunction<_c_sqlite3_result_int64, _d_sqlite3_result_int64>(
+      'sqlite3_result_int64',
+    );
 
-typedef _c_sqlite3_result_null = ffi.Void Function(ffi.Pointer<sqlite3_context>);
+typedef _c_sqlite3_result_null =
+    ffi.Void Function(ffi.Pointer<sqlite3_context>);
 typedef _d_sqlite3_result_null = void Function(ffi.Pointer<sqlite3_context>);
-final _d_sqlite3_result_null sqlite3_result_null = _lib.lookupFunction<_c_sqlite3_result_null, _d_sqlite3_result_null>('sqlite3_result_null');
+final _d_sqlite3_result_null sqlite3_result_null = _lib
+    .lookupFunction<_c_sqlite3_result_null, _d_sqlite3_result_null>(
+      'sqlite3_result_null',
+    );
 
-typedef _c_sqlite3_result_text = ffi.Void Function( ffi.Pointer<sqlite3_context>, ffi.Pointer<sqlite3_char>, ffi.Int, ffi.Pointer<ffi.Void>, );
-typedef _d_sqlite3_result_text = void Function(ffi.Pointer<sqlite3_context>, ffi.Pointer<sqlite3_char>, int, ffi.Pointer<ffi.Void>);
-final _d_sqlite3_result_text sqlite3_result_text = _lib.lookupFunction<_c_sqlite3_result_text, _d_sqlite3_result_text>('sqlite3_result_text');
+typedef _c_sqlite3_result_text =
+    ffi.Void Function(
+      ffi.Pointer<sqlite3_context>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Int,
+      ffi.Pointer<ffi.Void>,
+    );
+typedef _d_sqlite3_result_text =
+    void Function(
+      ffi.Pointer<sqlite3_context>,
+      ffi.Pointer<sqlite3_char>,
+      int,
+      ffi.Pointer<ffi.Void>,
+    );
+final _d_sqlite3_result_text sqlite3_result_text = _lib
+    .lookupFunction<_c_sqlite3_result_text, _d_sqlite3_result_text>(
+      'sqlite3_result_text',
+    );
 
-typedef _c_sqlite3_result_subtype = ffi.Void Function(ffi.Pointer<sqlite3_context>, ffi.UnsignedInt);
-typedef _d_sqlite3_result_subtype = void Function(ffi.Pointer<sqlite3_context>, int);
-final _d_sqlite3_result_subtype sqlite3_result_subtype = _lib.lookupFunction<_c_sqlite3_result_subtype, _d_sqlite3_result_subtype>('sqlite3_result_subtype');
+typedef _c_sqlite3_result_subtype =
+    ffi.Void Function(ffi.Pointer<sqlite3_context>, ffi.UnsignedInt);
+typedef _d_sqlite3_result_subtype =
+    void Function(ffi.Pointer<sqlite3_context>, int);
+final _d_sqlite3_result_subtype sqlite3_result_subtype = _lib
+    .lookupFunction<_c_sqlite3_result_subtype, _d_sqlite3_result_subtype>(
+      'sqlite3_result_subtype',
+    );
 
-typedef _c_sqlite3_create_collation_v2 = ffi.Int Function( ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, ffi.Int, ffi.Pointer<ffi.Void>, ffi.Pointer< ffi.NativeFunction< ffi.Int Function( ffi.Pointer<ffi.Void>, ffi.Int, ffi.Pointer<ffi.Void>, ffi.Int, ffi.Pointer<ffi.Void>, ) > >, ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>, );
-typedef _d_sqlite3_create_collation_v2 = int Function(ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, int, ffi.Pointer<ffi.Void>, ffi.Pointer< ffi.NativeFunction< ffi.Int Function( ffi.Pointer<ffi.Void>, ffi.Int, ffi.Pointer<ffi.Void>, ffi.Int, ffi.Pointer<ffi.Void>, ) > >, ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>);
-final _d_sqlite3_create_collation_v2 sqlite3_create_collation_v2 = _lib.lookupFunction<_c_sqlite3_create_collation_v2, _d_sqlite3_create_collation_v2>('sqlite3_create_collation_v2');
+typedef _c_sqlite3_create_collation_v2 =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Int,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Int,
+            ffi.Pointer<ffi.Void>,
+            ffi.Int,
+            ffi.Pointer<ffi.Void>,
+          )
+        >
+      >,
+      ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+    );
+typedef _d_sqlite3_create_collation_v2 =
+    int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      int,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Int,
+            ffi.Pointer<ffi.Void>,
+            ffi.Int,
+            ffi.Pointer<ffi.Void>,
+          )
+        >
+      >,
+      ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>,
+    );
+final _d_sqlite3_create_collation_v2 sqlite3_create_collation_v2 = _lib
+    .lookupFunction<
+      _c_sqlite3_create_collation_v2,
+      _d_sqlite3_create_collation_v2
+    >('sqlite3_create_collation_v2');
 
-typedef _c_sqlite3_backup_init = ffi.Pointer<sqlite3_backup> Function( ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, );
-typedef _d_sqlite3_backup_init = ffi.Pointer<sqlite3_backup> Function(ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>);
-final _d_sqlite3_backup_init sqlite3_backup_init = _lib.lookupFunction<_c_sqlite3_backup_init, _d_sqlite3_backup_init>('sqlite3_backup_init');
+typedef _c_sqlite3_backup_init =
+    ffi.Pointer<sqlite3_backup> Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+    );
+typedef _d_sqlite3_backup_init =
+    ffi.Pointer<sqlite3_backup> Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+    );
+final _d_sqlite3_backup_init sqlite3_backup_init = _lib
+    .lookupFunction<_c_sqlite3_backup_init, _d_sqlite3_backup_init>(
+      'sqlite3_backup_init',
+    );
 
-typedef _c_sqlite3_backup_step = ffi.Int Function(ffi.Pointer<sqlite3_backup>, ffi.Int);
+typedef _c_sqlite3_backup_step =
+    ffi.Int Function(ffi.Pointer<sqlite3_backup>, ffi.Int);
 typedef _d_sqlite3_backup_step = int Function(ffi.Pointer<sqlite3_backup>, int);
-final _d_sqlite3_backup_step sqlite3_backup_step = _lib.lookupFunction<_c_sqlite3_backup_step, _d_sqlite3_backup_step>('sqlite3_backup_step');
+final _d_sqlite3_backup_step sqlite3_backup_step = _lib
+    .lookupFunction<_c_sqlite3_backup_step, _d_sqlite3_backup_step>(
+      'sqlite3_backup_step',
+    );
 
-typedef _c_sqlite3_backup_finish = ffi.Int Function(ffi.Pointer<sqlite3_backup>);
+typedef _c_sqlite3_backup_finish =
+    ffi.Int Function(ffi.Pointer<sqlite3_backup>);
 typedef _d_sqlite3_backup_finish = int Function(ffi.Pointer<sqlite3_backup>);
-final _d_sqlite3_backup_finish sqlite3_backup_finish = _lib.lookupFunction<_c_sqlite3_backup_finish, _d_sqlite3_backup_finish>('sqlite3_backup_finish');
+final _d_sqlite3_backup_finish sqlite3_backup_finish = _lib
+    .lookupFunction<_c_sqlite3_backup_finish, _d_sqlite3_backup_finish>(
+      'sqlite3_backup_finish',
+    );
 
-typedef _c_sqlite3_backup_remaining = ffi.Int Function(ffi.Pointer<sqlite3_backup>);
+typedef _c_sqlite3_backup_remaining =
+    ffi.Int Function(ffi.Pointer<sqlite3_backup>);
 typedef _d_sqlite3_backup_remaining = int Function(ffi.Pointer<sqlite3_backup>);
-final _d_sqlite3_backup_remaining sqlite3_backup_remaining = _lib.lookupFunction<_c_sqlite3_backup_remaining, _d_sqlite3_backup_remaining>('sqlite3_backup_remaining');
+final _d_sqlite3_backup_remaining sqlite3_backup_remaining = _lib
+    .lookupFunction<_c_sqlite3_backup_remaining, _d_sqlite3_backup_remaining>(
+      'sqlite3_backup_remaining',
+    );
 
-typedef _c_sqlite3_backup_pagecount = ffi.Int Function(ffi.Pointer<sqlite3_backup>);
+typedef _c_sqlite3_backup_pagecount =
+    ffi.Int Function(ffi.Pointer<sqlite3_backup>);
 typedef _d_sqlite3_backup_pagecount = int Function(ffi.Pointer<sqlite3_backup>);
-final _d_sqlite3_backup_pagecount sqlite3_backup_pagecount = _lib.lookupFunction<_c_sqlite3_backup_pagecount, _d_sqlite3_backup_pagecount>('sqlite3_backup_pagecount');
+final _d_sqlite3_backup_pagecount sqlite3_backup_pagecount = _lib
+    .lookupFunction<_c_sqlite3_backup_pagecount, _d_sqlite3_backup_pagecount>(
+      'sqlite3_backup_pagecount',
+    );
 
 typedef _c_sqlite3_auto_extension = ffi.Int Function(ffi.Pointer<ffi.Void>);
 typedef _d_sqlite3_auto_extension = int Function(ffi.Pointer<ffi.Void>);
-final _d_sqlite3_auto_extension sqlite3_auto_extension = _lib.lookupFunction<_c_sqlite3_auto_extension, _d_sqlite3_auto_extension>('sqlite3_auto_extension');
+final _d_sqlite3_auto_extension sqlite3_auto_extension = _lib
+    .lookupFunction<_c_sqlite3_auto_extension, _d_sqlite3_auto_extension>(
+      'sqlite3_auto_extension',
+    );
 
-typedef _c_sqlite3_db_config = ffi.Int Function( ffi.Pointer<sqlite3>, ffi.Int, ffi.VarArgs<(ffi.Int, ffi.Pointer<ffi.Int>)>, );
-typedef _d_sqlite3_db_config = int Function(ffi.Pointer<sqlite3>, int, int, ffi.Pointer<ffi.Int> va$);
-final _d_sqlite3_db_config sqlite3_db_config = _lib.lookupFunction<_c_sqlite3_db_config, _d_sqlite3_db_config>('sqlite3_db_config');
+typedef _c_sqlite3_db_config =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Int,
+      ffi.VarArgs<(ffi.Int, ffi.Pointer<ffi.Int>)>,
+    );
+typedef _d_sqlite3_db_config =
+    int Function(ffi.Pointer<sqlite3>, int, int, ffi.Pointer<ffi.Int> va$);
+final _d_sqlite3_db_config sqlite3_db_config = _lib
+    .lookupFunction<_c_sqlite3_db_config, _d_sqlite3_db_config>(
+      'sqlite3_db_config',
+    );
 
-typedef _c_sqlite3_vfs_register = ffi.Int Function(ffi.Pointer<sqlite3_vfs>, ffi.Int);
+typedef _c_sqlite3_vfs_register =
+    ffi.Int Function(ffi.Pointer<sqlite3_vfs>, ffi.Int);
 typedef _d_sqlite3_vfs_register = int Function(ffi.Pointer<sqlite3_vfs>, int);
-final _d_sqlite3_vfs_register sqlite3_vfs_register = _lib.lookupFunction<_c_sqlite3_vfs_register, _d_sqlite3_vfs_register>('sqlite3_vfs_register');
+final _d_sqlite3_vfs_register sqlite3_vfs_register = _lib
+    .lookupFunction<_c_sqlite3_vfs_register, _d_sqlite3_vfs_register>(
+      'sqlite3_vfs_register',
+    );
 
 typedef _c_sqlite3_vfs_unregister = ffi.Int Function(ffi.Pointer<sqlite3_vfs>);
 typedef _d_sqlite3_vfs_unregister = int Function(ffi.Pointer<sqlite3_vfs>);
-final _d_sqlite3_vfs_unregister sqlite3_vfs_unregister = _lib.lookupFunction<_c_sqlite3_vfs_unregister, _d_sqlite3_vfs_unregister>('sqlite3_vfs_unregister');
+final _d_sqlite3_vfs_unregister sqlite3_vfs_unregister = _lib
+    .lookupFunction<_c_sqlite3_vfs_unregister, _d_sqlite3_vfs_unregister>(
+      'sqlite3_vfs_unregister',
+    );
 
-typedef _c_sqlite3session_create = ffi.Int Function( ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, ffi.Pointer<ffi.Pointer<sqlite3_session>>, );
-typedef _d_sqlite3session_create = int Function(ffi.Pointer<sqlite3>, ffi.Pointer<sqlite3_char>, ffi.Pointer<ffi.Pointer<sqlite3_session>>);
-final _d_sqlite3session_create sqlite3session_create = _lib.lookupFunction<_c_sqlite3session_create, _d_sqlite3session_create>('sqlite3session_create');
+typedef _c_sqlite3session_create =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Pointer<ffi.Pointer<sqlite3_session>>,
+    );
+typedef _d_sqlite3session_create =
+    int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Pointer<ffi.Pointer<sqlite3_session>>,
+    );
+final _d_sqlite3session_create sqlite3session_create = _lib
+    .lookupFunction<_c_sqlite3session_create, _d_sqlite3session_create>(
+      'sqlite3session_create',
+    );
 
-typedef _c_sqlite3session_delete = ffi.Void Function(ffi.Pointer<sqlite3_session>);
+typedef _c_sqlite3session_delete =
+    ffi.Void Function(ffi.Pointer<sqlite3_session>);
 typedef _d_sqlite3session_delete = void Function(ffi.Pointer<sqlite3_session>);
-final _d_sqlite3session_delete sqlite3session_delete = _lib.lookupFunction<_c_sqlite3session_delete, _d_sqlite3session_delete>('sqlite3session_delete');
+final _d_sqlite3session_delete sqlite3session_delete = _lib
+    .lookupFunction<_c_sqlite3session_delete, _d_sqlite3session_delete>(
+      'sqlite3session_delete',
+    );
 
-typedef _c_sqlite3session_enable = ffi.Int Function(ffi.Pointer<sqlite3_session>, ffi.Int);
-typedef _d_sqlite3session_enable = int Function(ffi.Pointer<sqlite3_session>, int);
-final _d_sqlite3session_enable sqlite3session_enable = _lib.lookupFunction<_c_sqlite3session_enable, _d_sqlite3session_enable>('sqlite3session_enable');
+typedef _c_sqlite3session_enable =
+    ffi.Int Function(ffi.Pointer<sqlite3_session>, ffi.Int);
+typedef _d_sqlite3session_enable =
+    int Function(ffi.Pointer<sqlite3_session>, int);
+final _d_sqlite3session_enable sqlite3session_enable = _lib
+    .lookupFunction<_c_sqlite3session_enable, _d_sqlite3session_enable>(
+      'sqlite3session_enable',
+    );
 
-typedef _c_sqlite3session_indirect = ffi.Int Function(ffi.Pointer<sqlite3_session>, ffi.Int);
-typedef _d_sqlite3session_indirect = int Function(ffi.Pointer<sqlite3_session>, int);
-final _d_sqlite3session_indirect sqlite3session_indirect = _lib.lookupFunction<_c_sqlite3session_indirect, _d_sqlite3session_indirect>('sqlite3session_indirect');
+typedef _c_sqlite3session_indirect =
+    ffi.Int Function(ffi.Pointer<sqlite3_session>, ffi.Int);
+typedef _d_sqlite3session_indirect =
+    int Function(ffi.Pointer<sqlite3_session>, int);
+final _d_sqlite3session_indirect sqlite3session_indirect = _lib
+    .lookupFunction<_c_sqlite3session_indirect, _d_sqlite3session_indirect>(
+      'sqlite3session_indirect',
+    );
 
-typedef _c_sqlite3changeset_start = ffi.Int Function( ffi.Pointer<ffi.Pointer<sqlite3_changeset_iter>>, ffi.Int, ffi.Pointer<ffi.Void>, );
-typedef _d_sqlite3changeset_start = int Function(ffi.Pointer<ffi.Pointer<sqlite3_changeset_iter>>, int, ffi.Pointer<ffi.Void>);
-final _d_sqlite3changeset_start sqlite3changeset_start = _lib.lookupFunction<_c_sqlite3changeset_start, _d_sqlite3changeset_start>('sqlite3changeset_start');
+typedef _c_sqlite3changeset_start =
+    ffi.Int Function(
+      ffi.Pointer<ffi.Pointer<sqlite3_changeset_iter>>,
+      ffi.Int,
+      ffi.Pointer<ffi.Void>,
+    );
+typedef _d_sqlite3changeset_start =
+    int Function(
+      ffi.Pointer<ffi.Pointer<sqlite3_changeset_iter>>,
+      int,
+      ffi.Pointer<ffi.Void>,
+    );
+final _d_sqlite3changeset_start sqlite3changeset_start = _lib
+    .lookupFunction<_c_sqlite3changeset_start, _d_sqlite3changeset_start>(
+      'sqlite3changeset_start',
+    );
 
-typedef _c_sqlite3changeset_finalize = ffi.Int Function(ffi.Pointer<sqlite3_changeset_iter>);
-typedef _d_sqlite3changeset_finalize = int Function(ffi.Pointer<sqlite3_changeset_iter>);
-final _d_sqlite3changeset_finalize sqlite3changeset_finalize = _lib.lookupFunction<_c_sqlite3changeset_finalize, _d_sqlite3changeset_finalize>('sqlite3changeset_finalize');
+typedef _c_sqlite3changeset_finalize =
+    ffi.Int Function(ffi.Pointer<sqlite3_changeset_iter>);
+typedef _d_sqlite3changeset_finalize =
+    int Function(ffi.Pointer<sqlite3_changeset_iter>);
+final _d_sqlite3changeset_finalize sqlite3changeset_finalize = _lib
+    .lookupFunction<_c_sqlite3changeset_finalize, _d_sqlite3changeset_finalize>(
+      'sqlite3changeset_finalize',
+    );
 
-typedef _c_sqlite3changeset_next = ffi.Int Function(ffi.Pointer<sqlite3_changeset_iter>);
-typedef _d_sqlite3changeset_next = int Function(ffi.Pointer<sqlite3_changeset_iter>);
-final _d_sqlite3changeset_next sqlite3changeset_next = _lib.lookupFunction<_c_sqlite3changeset_next, _d_sqlite3changeset_next>('sqlite3changeset_next');
+typedef _c_sqlite3changeset_next =
+    ffi.Int Function(ffi.Pointer<sqlite3_changeset_iter>);
+typedef _d_sqlite3changeset_next =
+    int Function(ffi.Pointer<sqlite3_changeset_iter>);
+final _d_sqlite3changeset_next sqlite3changeset_next = _lib
+    .lookupFunction<_c_sqlite3changeset_next, _d_sqlite3changeset_next>(
+      'sqlite3changeset_next',
+    );
 
-typedef _c_sqlite3changeset_op = ffi.Int Function( ffi.Pointer<sqlite3_changeset_iter>, ffi.Pointer<ffi.Pointer<sqlite3_char>>, ffi.Pointer<ffi.Int>, ffi.Pointer<ffi.Int>, ffi.Pointer<ffi.Int>, );
-typedef _d_sqlite3changeset_op = int Function(ffi.Pointer<sqlite3_changeset_iter>, ffi.Pointer<ffi.Pointer<sqlite3_char>>, ffi.Pointer<ffi.Int>, ffi.Pointer<ffi.Int>, ffi.Pointer<ffi.Int>);
-final _d_sqlite3changeset_op sqlite3changeset_op = _lib.lookupFunction<_c_sqlite3changeset_op, _d_sqlite3changeset_op>('sqlite3changeset_op');
+typedef _c_sqlite3changeset_op =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3_changeset_iter>,
+      ffi.Pointer<ffi.Pointer<sqlite3_char>>,
+      ffi.Pointer<ffi.Int>,
+      ffi.Pointer<ffi.Int>,
+      ffi.Pointer<ffi.Int>,
+    );
+typedef _d_sqlite3changeset_op =
+    int Function(
+      ffi.Pointer<sqlite3_changeset_iter>,
+      ffi.Pointer<ffi.Pointer<sqlite3_char>>,
+      ffi.Pointer<ffi.Int>,
+      ffi.Pointer<ffi.Int>,
+      ffi.Pointer<ffi.Int>,
+    );
+final _d_sqlite3changeset_op sqlite3changeset_op = _lib
+    .lookupFunction<_c_sqlite3changeset_op, _d_sqlite3changeset_op>(
+      'sqlite3changeset_op',
+    );
 
-typedef _c_sqlite3changeset_old = ffi.Int Function( ffi.Pointer<sqlite3_changeset_iter>, ffi.Int, ffi.Pointer<ffi.Pointer<sqlite3_value>>, );
-typedef _d_sqlite3changeset_old = int Function(ffi.Pointer<sqlite3_changeset_iter>, int, ffi.Pointer<ffi.Pointer<sqlite3_value>>);
-final _d_sqlite3changeset_old sqlite3changeset_old = _lib.lookupFunction<_c_sqlite3changeset_old, _d_sqlite3changeset_old>('sqlite3changeset_old');
+typedef _c_sqlite3changeset_old =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3_changeset_iter>,
+      ffi.Int,
+      ffi.Pointer<ffi.Pointer<sqlite3_value>>,
+    );
+typedef _d_sqlite3changeset_old =
+    int Function(
+      ffi.Pointer<sqlite3_changeset_iter>,
+      int,
+      ffi.Pointer<ffi.Pointer<sqlite3_value>>,
+    );
+final _d_sqlite3changeset_old sqlite3changeset_old = _lib
+    .lookupFunction<_c_sqlite3changeset_old, _d_sqlite3changeset_old>(
+      'sqlite3changeset_old',
+    );
 
-typedef _c_sqlite3changeset_new = ffi.Int Function( ffi.Pointer<sqlite3_changeset_iter>, ffi.Int, ffi.Pointer<ffi.Pointer<sqlite3_value>>, );
-typedef _d_sqlite3changeset_new = int Function(ffi.Pointer<sqlite3_changeset_iter>, int, ffi.Pointer<ffi.Pointer<sqlite3_value>>);
-final _d_sqlite3changeset_new sqlite3changeset_new = _lib.lookupFunction<_c_sqlite3changeset_new, _d_sqlite3changeset_new>('sqlite3changeset_new');
+typedef _c_sqlite3changeset_new =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3_changeset_iter>,
+      ffi.Int,
+      ffi.Pointer<ffi.Pointer<sqlite3_value>>,
+    );
+typedef _d_sqlite3changeset_new =
+    int Function(
+      ffi.Pointer<sqlite3_changeset_iter>,
+      int,
+      ffi.Pointer<ffi.Pointer<sqlite3_value>>,
+    );
+final _d_sqlite3changeset_new sqlite3changeset_new = _lib
+    .lookupFunction<_c_sqlite3changeset_new, _d_sqlite3changeset_new>(
+      'sqlite3changeset_new',
+    );
 
-typedef _c_sqlite3changeset_apply = ffi.Int Function( ffi.Pointer<sqlite3>, ffi.Int, ffi.Pointer<ffi.Void>, ffi.Pointer< ffi.NativeFunction< ffi.Int Function(ffi.Pointer<ffi.Void> pCtx, ffi.Pointer<ffi.Char> zTab) > >, ffi.Pointer< ffi.NativeFunction< ffi.Int Function( ffi.Pointer<ffi.Void> pCtx, ffi.Int eConflict, ffi.Pointer<sqlite3_changeset_iter> p, ) > >, ffi.Pointer<ffi.Void>, );
-typedef _d_sqlite3changeset_apply = int Function(ffi.Pointer<sqlite3>, int, ffi.Pointer<ffi.Void>, ffi.Pointer< ffi.NativeFunction< ffi.Int Function(ffi.Pointer<ffi.Void> pCtx, ffi.Pointer<ffi.Char> zTab) > >, ffi.Pointer< ffi.NativeFunction< ffi.Int Function( ffi.Pointer<ffi.Void> pCtx, ffi.Int eConflict, ffi.Pointer<sqlite3_changeset_iter> p, ) > >, ffi.Pointer<ffi.Void>);
-final _d_sqlite3changeset_apply sqlite3changeset_apply = _lib.lookupFunction<_c_sqlite3changeset_apply, _d_sqlite3changeset_apply>('sqlite3changeset_apply');
+typedef _c_sqlite3changeset_apply =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3>,
+      ffi.Int,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<ffi.Void> pCtx,
+            ffi.Pointer<ffi.Char> zTab,
+          )
+        >
+      >,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<ffi.Void> pCtx,
+            ffi.Int eConflict,
+            ffi.Pointer<sqlite3_changeset_iter> p,
+          )
+        >
+      >,
+      ffi.Pointer<ffi.Void>,
+    );
+typedef _d_sqlite3changeset_apply =
+    int Function(
+      ffi.Pointer<sqlite3>,
+      int,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<ffi.Void> pCtx,
+            ffi.Pointer<ffi.Char> zTab,
+          )
+        >
+      >,
+      ffi.Pointer<
+        ffi.NativeFunction<
+          ffi.Int Function(
+            ffi.Pointer<ffi.Void> pCtx,
+            ffi.Int eConflict,
+            ffi.Pointer<sqlite3_changeset_iter> p,
+          )
+        >
+      >,
+      ffi.Pointer<ffi.Void>,
+    );
+final _d_sqlite3changeset_apply sqlite3changeset_apply = _lib
+    .lookupFunction<_c_sqlite3changeset_apply, _d_sqlite3changeset_apply>(
+      'sqlite3changeset_apply',
+    );
 
-typedef _c_sqlite3changeset_invert = ffi.Int Function( ffi.Int, ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Int>, ffi.Pointer<ffi.Pointer<ffi.Void>>, );
-typedef _d_sqlite3changeset_invert = int Function(int, ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Int>, ffi.Pointer<ffi.Pointer<ffi.Void>>);
-final _d_sqlite3changeset_invert sqlite3changeset_invert = _lib.lookupFunction<_c_sqlite3changeset_invert, _d_sqlite3changeset_invert>('sqlite3changeset_invert');
+typedef _c_sqlite3changeset_invert =
+    ffi.Int Function(
+      ffi.Int,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<ffi.Int>,
+      ffi.Pointer<ffi.Pointer<ffi.Void>>,
+    );
+typedef _d_sqlite3changeset_invert =
+    int Function(
+      int,
+      ffi.Pointer<ffi.Void>,
+      ffi.Pointer<ffi.Int>,
+      ffi.Pointer<ffi.Pointer<ffi.Void>>,
+    );
+final _d_sqlite3changeset_invert sqlite3changeset_invert = _lib
+    .lookupFunction<_c_sqlite3changeset_invert, _d_sqlite3changeset_invert>(
+      'sqlite3changeset_invert',
+    );
 
-typedef _c_sqlite3session_patchset = ffi.Int Function( ffi.Pointer<sqlite3_session>, ffi.Pointer<ffi.Int>, ffi.Pointer<ffi.Pointer<ffi.Void>>, );
-typedef _d_sqlite3session_patchset = int Function(ffi.Pointer<sqlite3_session>, ffi.Pointer<ffi.Int>, ffi.Pointer<ffi.Pointer<ffi.Void>>);
-final _d_sqlite3session_patchset sqlite3session_patchset = _lib.lookupFunction<_c_sqlite3session_patchset, _d_sqlite3session_patchset>('sqlite3session_patchset');
+typedef _c_sqlite3session_patchset =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3_session>,
+      ffi.Pointer<ffi.Int>,
+      ffi.Pointer<ffi.Pointer<ffi.Void>>,
+    );
+typedef _d_sqlite3session_patchset =
+    int Function(
+      ffi.Pointer<sqlite3_session>,
+      ffi.Pointer<ffi.Int>,
+      ffi.Pointer<ffi.Pointer<ffi.Void>>,
+    );
+final _d_sqlite3session_patchset sqlite3session_patchset = _lib
+    .lookupFunction<_c_sqlite3session_patchset, _d_sqlite3session_patchset>(
+      'sqlite3session_patchset',
+    );
 
-typedef _c_sqlite3session_changeset = ffi.Int Function( ffi.Pointer<sqlite3_session>, ffi.Pointer<ffi.Int>, ffi.Pointer<ffi.Pointer<ffi.Void>>, );
-typedef _d_sqlite3session_changeset = int Function(ffi.Pointer<sqlite3_session>, ffi.Pointer<ffi.Int>, ffi.Pointer<ffi.Pointer<ffi.Void>>);
-final _d_sqlite3session_changeset sqlite3session_changeset = _lib.lookupFunction<_c_sqlite3session_changeset, _d_sqlite3session_changeset>('sqlite3session_changeset');
+typedef _c_sqlite3session_changeset =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3_session>,
+      ffi.Pointer<ffi.Int>,
+      ffi.Pointer<ffi.Pointer<ffi.Void>>,
+    );
+typedef _d_sqlite3session_changeset =
+    int Function(
+      ffi.Pointer<sqlite3_session>,
+      ffi.Pointer<ffi.Int>,
+      ffi.Pointer<ffi.Pointer<ffi.Void>>,
+    );
+final _d_sqlite3session_changeset sqlite3session_changeset = _lib
+    .lookupFunction<_c_sqlite3session_changeset, _d_sqlite3session_changeset>(
+      'sqlite3session_changeset',
+    );
 
-typedef _c_sqlite3session_isempty = ffi.Int Function(ffi.Pointer<sqlite3_session>);
+typedef _c_sqlite3session_isempty =
+    ffi.Int Function(ffi.Pointer<sqlite3_session>);
 typedef _d_sqlite3session_isempty = int Function(ffi.Pointer<sqlite3_session>);
-final _d_sqlite3session_isempty sqlite3session_isempty = _lib.lookupFunction<_c_sqlite3session_isempty, _d_sqlite3session_isempty>('sqlite3session_isempty');
+final _d_sqlite3session_isempty sqlite3session_isempty = _lib
+    .lookupFunction<_c_sqlite3session_isempty, _d_sqlite3session_isempty>(
+      'sqlite3session_isempty',
+    );
 
-typedef _c_sqlite3session_attach = ffi.Int Function(ffi.Pointer<sqlite3_session>, ffi.Pointer<sqlite3_char>);
-typedef _d_sqlite3session_attach = int Function(ffi.Pointer<sqlite3_session>, ffi.Pointer<sqlite3_char>);
-final _d_sqlite3session_attach sqlite3session_attach = _lib.lookupFunction<_c_sqlite3session_attach, _d_sqlite3session_attach>('sqlite3session_attach');
+typedef _c_sqlite3session_attach =
+    ffi.Int Function(ffi.Pointer<sqlite3_session>, ffi.Pointer<sqlite3_char>);
+typedef _d_sqlite3session_attach =
+    int Function(ffi.Pointer<sqlite3_session>, ffi.Pointer<sqlite3_char>);
+final _d_sqlite3session_attach sqlite3session_attach = _lib
+    .lookupFunction<_c_sqlite3session_attach, _d_sqlite3session_attach>(
+      'sqlite3session_attach',
+    );
 
-typedef _c_sqlite3session_diff = ffi.Int Function( ffi.Pointer<sqlite3_session>, ffi.Pointer<sqlite3_char>, ffi.Pointer<sqlite3_char>, ffi.Pointer<ffi.Pointer<sqlite3_char>>, );
-typedef _d_sqlite3session_diff = int Function(ffi.Pointer<sqlite3_session>, ffi.Pointer<sqlite3_char>, ffi.Pointer<sqlite3_char>, ffi.Pointer<ffi.Pointer<sqlite3_char>>);
-final _d_sqlite3session_diff sqlite3session_diff = _lib.lookupFunction<_c_sqlite3session_diff, _d_sqlite3session_diff>('sqlite3session_diff');
+typedef _c_sqlite3session_diff =
+    ffi.Int Function(
+      ffi.Pointer<sqlite3_session>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Pointer<ffi.Pointer<sqlite3_char>>,
+    );
+typedef _d_sqlite3session_diff =
+    int Function(
+      ffi.Pointer<sqlite3_session>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Pointer<sqlite3_char>,
+      ffi.Pointer<ffi.Pointer<sqlite3_char>>,
+    );
+final _d_sqlite3session_diff sqlite3session_diff = _lib
+    .lookupFunction<_c_sqlite3session_diff, _d_sqlite3session_diff>(
+      'sqlite3session_diff',
+    );
 
 const addresses = _SymbolAddresses();
 
 class _SymbolAddresses {
   const _SymbolAddresses();
   ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>
-  get sqlite3_free => _lib.lookup<
-    ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>
-  >('sqlite3_free');
+  get sqlite3_free =>
+      _lib.lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'sqlite3_free',
+      );
   ffi.Pointer<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<sqlite3>)>>
-  get sqlite3_close_v2 => _lib.lookup<
-    ffi.NativeFunction<ffi.Int Function(ffi.Pointer<sqlite3>)>
-  >('sqlite3_close_v2');
+  get sqlite3_close_v2 =>
+      _lib.lookup<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<sqlite3>)>>(
+        'sqlite3_close_v2',
+      );
   ffi.Pointer<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<sqlite3_stmt>)>>
-  get sqlite3_finalize => _lib.lookup<
-    ffi.NativeFunction<ffi.Int Function(ffi.Pointer<sqlite3_stmt>)>
-  >('sqlite3_finalize');
-  ffi.Pointer<
-    ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>
-  >
+  get sqlite3_finalize => _lib
+      .lookup<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<sqlite3_stmt>)>>(
+        'sqlite3_finalize',
+      );
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>
   get sqlite3session_delete =>
-      _lib.lookup<
-        ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>
-      >('sqlite3session_delete');
-  ffi.Pointer<
-    ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>
-  >
+      _lib.lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'sqlite3session_delete',
+      );
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>
   get sqlite3changeset_finalize =>
-      _lib.lookup<
-        ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>
-      >('sqlite3changeset_finalize');
+      _lib.lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'sqlite3changeset_finalize',
+      );
   ffi.Pointer<
     ffi.NativeFunction<
       ffi.Pointer<ffi.Void> Function(
@@ -459,17 +1290,16 @@ class _SymbolAddresses {
           )
         >
       >('sqlite3_commit_hook');
-  ffi.Pointer<
-    ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3>)>
-  >
+  ffi.Pointer<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3>)>>
   get sqlite3_rollback_hook =>
-      _lib.lookup<
-        ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3>)>
-      >('sqlite3_rollback_hook');
+      _lib.lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<sqlite3>)>>(
+        'sqlite3_rollback_hook',
+      );
   ffi.Pointer<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<sqlite3>)>>
-  get sqlite3_get_autocommit => _lib.lookup<
-    ffi.NativeFunction<ffi.Int Function(ffi.Pointer<sqlite3>)>
-  >('sqlite3_get_autocommit');
+  get sqlite3_get_autocommit =>
+      _lib.lookup<ffi.NativeFunction<ffi.Int Function(ffi.Pointer<sqlite3>)>>(
+        'sqlite3_get_autocommit',
+      );
 }
 
 final class sqlite3_char extends ffi.Opaque {}

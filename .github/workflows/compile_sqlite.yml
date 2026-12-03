@@ -231,14 +231,14 @@ jobs:
       - name: Download WASI SDK
         if: steps.cache_build.outputs.cache-hit != 'true'
         run: |
-          ls -al ${LLVM_PATH}
-
-          curl -L https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-27/wasi-sdk-27.0-x86_64-linux.deb -o wasi-sdk.deb
+          curl -fL https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-27/wasi-sdk-27.0-x86_64-linux.deb -o wasi-sdk.deb
           sudo dpkg -i wasi-sdk.deb
-          sudo mkdir /usr/lib/llvm-18/lib/clang/18/lib/wasi
-          sudo cp -r /opt/wasi-sdk/lib/clang/20/lib/* ${LLVM_PATH}/lib/clang/21/lib/
+          wasi_resource_dir="$(/opt/wasi-sdk/bin/clang -print-resource-dir)"
+          llvm_resource_dir="$("${LLVM_PATH}/bin/clang" -print-resource-dir)"
+          mkdir -p "${llvm_resource_dir}/lib"
+          cp -r "${wasi_resource_dir}/lib/." "${llvm_resource_dir}/lib/"
 
-          curl -L https://github.com/WebAssembly/binaryen/releases/download/version_124/binaryen-version_124-x86_64-linux.tar.gz -o binaryen.tar.gz
+          curl -fL https://github.com/WebAssembly/binaryen/releases/download/version_124/binaryen-version_124-x86_64-linux.tar.gz -o binaryen.tar.gz
           tar --extract --gzip --file binaryen.tar.gz
           sudo mv binaryen-version_124/bin/* /usr/local/bin
 
@@ -249,7 +249,7 @@ jobs:
         if: steps.cache_build.outputs.cache-hit != 'true'
         working-directory: sqlite3_wasm_build/
         run: |
-          cmake -Dwasi_sysroot=/opt/wasi-sdk/share/wasi-sysroot/ -S src -B .dart_tool/sqlite_build
+          cmake -Dclang="${LLVM_PATH}/bin/clang" -Dwasi_sysroot=/opt/wasi-sdk/share/wasi-sysroot/ -S src -B .dart_tool/sqlite_build
           cmake --build .dart_tool/sqlite_build/ -t output -j
 
       - name: Upload sqlite3 binaries
